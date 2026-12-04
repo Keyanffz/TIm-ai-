@@ -230,31 +230,64 @@ function renderLive(s, evs) {
     clock((c || t || st).ts));
 }
 
-function legacyRelay(s, evs) {
+// Penjelasan tiap tahap untuk panel di bawah stepper.
+const STAGE_INFO = {
+  product: "Product Manager menentukan cakupan, prioritas, dan kriteria selesai, lalu menandai apakah tugas menyentuh API, database, tampilan, dan komponen mana.",
+  architecture: "Arsitek menentukan batas antarkomponen dan kontrak API.",
+  design: "Desainer menyusun alur layar.",
+  plan: "Orkestrator menyusun rencana kerja dari hasil tahap sebelumnya.",
+  critique: "Kritikus membaca rencana sebelum kode ditulis. Kalau ada masalah serius, rencana direvisi.",
+  approve: "Rencana menunggu persetujuanmu, atau lanjut otomatis kalau run dimulai dengan persetujuan otomatis.",
+  implement: "Implementer menulis kode sesuai rencana.",
+  qa: "QA menulis dan menjalankan tes.",
+  verify: "Orkestrator menjalankan perintah verifikasi (tes, lint, build).",
+  review: "Reviewer menilai perubahan kode. Kalau ada temuan, pekerjaan kembali ke tahap Kode di ronde berikutnya.",
+  audit: "Cek otomatis dan auditor memeriksa hasil akhir.",
+  summary: "Orkestrator merangkum hasil run.",
+};
+const SKIP_WHY = {
+  architecture: "Arsitek hanya dipanggil kalau PM menandai tugas menyentuh API, database, atau lebih dari satu komponen.",
+  design: "Desainer hanya dipanggil kalau PM menandai tugas menyentuh tampilan (UI).",
+  verify: "Tidak ada perintah verifikasi untuk run ini.",
+};
+const STAGE_FILE = { product: "product.json", architecture: "arsitektur.json", design: "desain.json", plan: "plan.json", critique: "critique.json",
+  implement: "implement.json", qa: "qa.json", verify: "verify.log", review: "review.json", audit: "audit.json", summary: "summary.md" };
+
+function legacyRelay(s, evs, artifacts) {
   const roles = s.roles || {};
   const has = (k) => Object.keys(roles).some((r) => kindOf(s, r) === k);
   const conditional = { product: "product", architecture: "architect", design: "designer", critique: "critic", qa: "qa" };
   const order = (STAGES[s.mode] || STAGES.run).filter((st) => !conditional[st] || has(conditional[st]));
   const at = s.stage === "done" ? order.length : order.indexOf(s.stage);
+  // Tahap yang dikerjakan AI dianggap jalan kalau punya langkah bernomor atau berkas hasil; selain itu dilewati.
+  const stepped = new Set(evs.filter((e) => e.kind === "step").map((e) => e.stage));
   return order.map((st, i) => {
-    const cls = i < at ? "done" : i === at ? "cur" : "todo";
-    const state = i < at ? "selesai" : i === at ? (s.status === "running" ? "berjalan" : "berhenti di sini") : "menunggu";
+    const byAgent = (STAGE_KINDS[st] || []).length > 0;
+    const ran = byAgent ? stepped.has(st) || artifacts[STAGE_FILE[st]] != null : st !== "verify" || artifacts["verify.log"] != null;
+    const cls = i < at ? (ran ? "done" : "skip") : i === at ? "cur" : "todo";
+    const state = { done: "selesai", skip: "dilewati", todo: "menunggu" }[cls] || (s.status === "running" ? "berjalan" : "berhenti di sini");
     const who = Object.keys(roles).filter((r) => (STAGE_KINDS[st] || []).includes(kindOf(s, r))).map((r) => [r, roleState(r, evs, s)]).filter(([, x]) => x.state !== "idle");
-    return { name: LABEL[st], cls, state, who,
-      note: !who.length && ["verify", "approve", "summary"].includes(st) && i <= at ? "orkestrator" : "",
-      live: cls === "cur" && s.status === "running" };
+    return { key: st, name: LABEL[st], cls, state, who, info: STAGE_INFO[st],
+      why: cls === "skip" ? SKIP_WHY[st] || "Tahap ini tidak dijalankan di run ini." : "",
+      note: !who.length && ["verify", "approve", "summary"].includes(st) && i <= at && cls !== "skip" ? "Dikerjakan orkestrator, tanpa AI." : "",
+      file: STAGE_FILE[st], live: cls === "cur" && s.status === "running" };
   });
 }
 
 function teamRelay(s, evs, artifacts) {
   const approval = !s.auto || s.status === "waiting_approval";
   const phases = [
-    { name: "Rencana & kritik", stages: ["product", "architecture", "design", "plan", "critique", ...(approval ? [] : ["approve"])], file: "plan.json" },
-    ...(approval ? [{ name: "Persetujuanmu", stages: ["approve"] }] : []),
-    { name: "Koordinasi & kode", stages: ["implement"], file: "team.json", link: "Papan tim" },
-    { name: "QA & verifikasi", stages: ["qa", "verify"], file: "verify.log" },
-    { name: "Review & audit", stages: ["review", "audit"], file: "review.json" },
-    { name: "Laporan PM", stages: ["summary"], file: "pm-report.md", link: "Buka laporan" },
+    { name: "Rencana & kritik", stages: ["product", "architecture", "design", "plan", "critique", ...(approval ? [] : ["approve"])], file: "plan.json",
+      info: "PM menyusun prioritas dan rencana (dibantu arsitek dan desainer kalau tugasnya membutuhkan), lalu kritikus memeriksanya sebelum kode ditulis." },
+    ...(approval ? [{ name: "Persetujuanmu", stages: ["approve"], info: "Rencana menunggu persetujuanmu sebelum kode ditulis." }] : []),
+    { name: "Koordinasi & kode", stages: ["implement"], file: "team.json", link: "Papan tim",
+      info: "PM membagi tugas ke anggota tim yang menulis kode. Anggota bisa bertanya ke PM atau rekan, dan PM memutuskan." },
+    { name: "QA & verifikasi", stages: ["qa", "verify"], file: "verify.log",
+      info: "QA menjalankan tes, lalu orkestrator menjalankan perintah verifikasi." },
+    { name: "Review & audit", stages: ["review", "audit"], file: "review.json",
+      info: "Tech lead dan reviewer menilai kode. Kalau ada temuan, pekerjaan kembali ke Koordinasi & kode di ronde berikutnya. Setelah lolos, audit akhir." },
+    { name: "Laporan PM", stages: ["summary"], file: "pm-report.md", link: "Buka laporan",
+      info: "PM menceritakan hasil kerja tim, keputusan selama pengerjaan, dan apa yang masih perlu dicek." },
   ];
   const byStage = new Map(phases.flatMap(ph => ph.stages.map(st => [st, ph])));
   const scoped = new Map(phases.map(ph => [ph, []]));
@@ -280,10 +313,10 @@ function teamRelay(s, evs, artifacts) {
   return phases.map((phase, i) => {
     const events = scoped.get(phase);
     const entered = events.length > 0 || Boolean(artifacts[phase.file]);
-    const cls = i === at ? "cur" : i < at && (!done || entered) ? "done" : "todo";
+    const cls = i === at ? "cur" : i < at && (!done || entered) ? "done" : done ? "skip" : "todo";
     const live = cls === "cur" && s.status === "running";
     const state = cls === "cur" ? (live ? "berjalan" : STATUS[s.status] || "berhenti")
-      : cls === "done" ? "selesai" : done ? "dilewati" : "menunggu";
+      : { done: "selesai", skip: "dilewati", todo: "menunggu" }[cls];
     const who = [...new Set(events.map(e => e.role).filter(role => role && role in (s.roles || {})))]
       .map(role => [role, roleState(role, events, s)]).filter(([, status]) => status.state !== "idle");
     let note = "";
@@ -302,36 +335,55 @@ function teamRelay(s, evs, artifacts) {
     } else if (phase.file === "review.json" && done && artifacts["review.json"] && !artifacts["audit.json"]) {
       note = "Audit dilewati";
     }
-    return { name: phase.name, cls, state, live, who, note,
-      link: phase.link && artifacts[phase.file] ? [phase.file, phase.link] : null };
+    return { key: phase.name, name: phase.name, cls, state, live, who, note, info: phase.info,
+      why: cls === "skip" ? "Tahap ini tidak dijalankan di run ini." : "", file: phase.file, linkLabel: phase.link };
   });
 }
 
+
+// Tahap yang dipilih untuk panel penjelasan; null = ikut tahap yang sedang berjalan, "" = ditutup.
+let stepPick = { run: null, key: null };
+const MARK = { done: "✓", skip: "–", todo: "" };
+
 function renderSteps(s, evs, artifacts) {
   const team = Boolean(s.team_pm && s.mode === "run");
-  const roles = s.roles || {};
-  const rows = team ? teamRelay(s, evs, artifacts) : legacyRelay(s, evs);
+  const rows = team ? teamRelay(s, evs, artifacts) : legacyRelay(s, evs, artifacts);
+  if (stepPick.run !== s.id) stepPick = { run: s.id, key: null };
+  const pick = stepPick.key === null ? (s.status === "running" ? rows.find((r) => r.cls === "cur") : null)
+    : rows.find((r) => r.key === stepPick.key);
   const box = $("steps");
-  $("relaytitle").textContent = team ? "Alur tim" : "Estafet";
-  box.classList.toggle("team-track", team);
-  // Run selesai: tahap cukup satu baris ringkas, detail agen ada di Riwayat kerja.
-  box.classList.toggle("compact", s.stage === "done");
-  // Gambar ulang hanya kalau isinya berubah, supaya animasi gelombang tidak mulai dari awal tiap ada event.
-  const sig = JSON.stringify([s.id, rows]);
+  // Gambar ulang hanya kalau isinya berubah, supaya animasi denyut tidak mulai dari awal tiap ada event.
+  const sig = JSON.stringify([s.id, rows, pick?.key]);
   if (sig === box.dataset.sig) return;
   box.dataset.sig = sig;
-  box.replaceChildren(...rows.map(({ name, cls, state, who, live, note, link }) => {
-    return h("li", { class: cls + (live ? " live-on" : ""), "aria-current": cls === "cur" ? "step" : null },
-      h("span", { class: "name" }, name),
-      h("span", { class: "state" }, state),
-      note ? h("span", { class: "who" }, h("span", { class: "sub" }, note)) : null,
-      ...who.map(([r, x]) => h("span", { class: "who" }, roleName(r, roles[r]),
-        h("span", { class: "sub" }, x.state === "running" ? [`${x.agent}${x.model ? " " + x.model : ""} `, clock(x.since)]
-          : x.state === "done" ? `${x.agent}${x.model ? " " + x.model : ""}${x.seconds ? ", " + x.seconds + " dtk" : ""}`
-          : x.state === "fail" ? `${x.agent} gagal (${x.why})` : x.state === "wait" ? "menunggu manual" : `${x.agent} berhenti`))),
-      link ? h("button", { type: "button", class: "link-btn phase-link", onclick: () => {
-        selectArtifact(link[0]); $("view").scrollIntoView({ block: "nearest" });
-      } }, link[1]) : null);
-  }));
+  box.replaceChildren(...rows.map((r) => h("li", { class: r.cls + (r.live ? " live-on" : ""), "aria-current": r.cls === "cur" ? "step" : null },
+    h("button", { type: "button", class: "step-btn", "aria-pressed": String(r === pick), "aria-controls": "stepinfo",
+      onclick: () => { stepPick = { run: s.id, key: r === pick ? "" : r.key }; renderSteps(s, evs, artifacts); } },
+      h("span", { class: "dot", "aria-hidden": "true" }, r.cls === "cur" ? (r.live ? "" : "!") : MARK[r.cls]),
+      h("span", { class: "name" }, r.name),
+      h("span", { class: "state" }, r.state)))));
+  renderStepInfo(s, pick, artifacts);
+}
+
+function renderStepInfo(s, r, artifacts) {
+  const box = $("stepinfo");
+  // Tanpa tahap terpilih, panel disembunyikan.
+  box.hidden = !r;
+  if (!r) return box.replaceChildren();
+  const roles = s.roles || {};
+  const look = { done: "ok", skip: "off", todo: "off" }[r.cls] || (r.live ? "run" : "attn");
+  box.replaceChildren(...[
+    h("p", {}, h("b", {}, r.name), " · ", h("span", { class: "st " + look }, r.state)),
+    h("p", {}, r.info),
+    r.why ? h("p", { class: "muted" }, r.why) : null,
+    r.note ? h("p", { class: "muted" }, r.note) : null,
+    ...r.who.map(([role, x]) => h("p", {}, roleName(role, roles[role]), " ",
+      h("span", { class: "sub" }, x.state === "running" ? [`${x.agent}${x.model ? " " + x.model : ""} sedang bekerja `, clock(x.since)]
+        : x.state === "done" ? `${x.agent}${x.model ? " " + x.model : ""}${x.seconds ? ", " + x.seconds + " dtk" : ""}`
+        : x.state === "fail" ? `${x.agent} gagal (${x.why})` : x.state === "wait" ? "menunggu pekerjaan manual" : `${x.agent} berhenti`))),
+    r.file && artifacts[r.file] != null ? h("button", { type: "button", class: "link-btn", onclick: () => {
+      selectArtifact(r.file); $("readtitle").scrollIntoView({ block: "start", behavior: "smooth" });
+    } }, r.linkLabel || "Buka hasil tahap ini") : null,
+  ].filter(Boolean));
 }
 

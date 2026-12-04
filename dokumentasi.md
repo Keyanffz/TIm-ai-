@@ -54,14 +54,16 @@ Catatan "selesai (PM)" di log Second Brain sekarang juga memuat `Berkas diubah:`
 
 ### Tata letak dashboard (2026-12-04)
 
-Halaman run dari atas: judul dan baris info (status, mode, repo, ronde, total token, tautan "Hapus run" untuk run selesai) → kotak "butuh kamu" (hanya saat menunggu persetujuan, keputusan, pekerjaan manual, atau run berhenti di tengah) → Tahap/Alur tim (selalu terbuka) → Isi (tab berkas) → Riwayat kerja → lipatan "Pemakaian token per agen" dan "Ruang tim" (denah kantor, status buka/tutup diingat browser).
+Halaman run dari atas: judul dan baris info (status, mode, repo, ronde, total token, tautan "Hapus run" untuk run selesai) → kotak "butuh kamu" (hanya saat menunggu persetujuan, keputusan, pekerjaan manual, atau run berhenti di tengah) → Tahap (satu nama untuk semua mode; dulu "Estafet" atau "Alur tim") → Isi (tab berkas) → Riwayat kerja → lipatan "Pemakaian token per agen" dan "Ruang tim" (denah kantor, status buka/tutup diingat browser).
 
 - Merah hanya untuk run yang belum selesai dan menunggu kamu. "perlu dicek" dan "terblokir" (tahap sudah `done`) memakai tinta biasa dengan titik.
 - Tab yang terbuka saat memilih run: Rencana kalau menunggu persetujuan; Laporan PM, lalu Ringkasan, lalu Review kalau run selesai; Review atau Rencana saat berjalan. Laporan PM dan Ringkasan ada di depan daftar tab.
 - Kotak persetujuan punya tombol "Baca rencana" yang membuka tab Rencana dan menggulir ke sana.
 - "Serah terima antar-AI" dan "Urutan kerja" digabung jadi "Riwayat kerja": tiap langkah bernomor jadi kepala (status, durasi, jam), lalu kejadiannya (agen mulai bekerja, hasil dengan verdict, ringkasan, durasi, token, verifikasi, pesan tim).
 - Link `#run=<id>` dan reload membuka run yang sama (sebelumnya selalu kembali ke run terbaru).
-- Run selesai: Tahap dipadatkan jadi satu baris nama + status; run yang berjalan atau berhenti tetap menampilkan tahap lengkap dengan agennya.
+- Tahap tampil sebagai stepper: bulatan per tahap dihubungkan garis (✓ selesai, bulatan beraksen = tahap sekarang dan berdenyut kalau berjalan, "!" kalau berhenti, putus-putus "–" = dilewati, kosong = menunggu). Di bawah 700px lebar bagian, stepper jadi daftar tegak.
+- Klik tahap untuk panel penjelasan: apa yang dikerjakan di tahap itu, siapa (agen, model, durasi), alasan kalau dilewati, dan tombol ke berkas hasilnya. Saat run berjalan, panel otomatis menjelaskan tahap yang sedang jalan. Klik tahap yang sama lagi untuk menutup.
+- "Dilewati": tahap yang dikerjakan AI tapi tidak punya langkah bernomor maupun berkas hasil (mis. Arsitek hanya dipanggil kalau PM menandai API, database, atau lebih dari satu komponen; Desainer hanya kalau ada UI), dan Verifikasi tanpa `verify.log`. Sebelumnya tahap seperti itu tertulis "selesai".
 - Di Riwayat kerja, serah terima ke orkestrator yang menunjuk berkas yang sama dengan baris hasil agen disembunyikan (ringkasannya sudah di baris hasil), dan baris "Tahap done" dibuang karena sudah ada baris "Selesai".
 
 ### Berkas dashboard dipecah (2026-12-04)
