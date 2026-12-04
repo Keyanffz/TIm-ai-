@@ -404,6 +404,41 @@ pub fn ensure_pm_run(run: &Run) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Hapus folder run yang sudah selesai (termasuk yang dibatalkan).
+///
+/// # Errors
+/// `Stop(refused)` kalau run belum selesai atau repo-nya sedang dipakai run lain.
+pub fn remove_run(dir: &Path) -> anyhow::Result<()> {
+    let state = events::read_json(&dir.join("state.json"))
+        .ok_or_else(|| stop(Status::Refused, format!("run di {} tidak ditemukan", dir.display())))?;
+    let id = s_of(&state, "id");
+    if state["stage"] != "done" {
+        return Err(stop(
+            Status::Refused,
+            format!("Run {id} belum selesai; batalkan dulu kalau memang ingin dihapus."),
+        ));
+    }
+    let mut roots = vec![PathBuf::from(s_of(&state, "repo"))];
+    roots.extend(
+        state["repos"]
+            .as_object()
+            .map(|m| {
+                m.values()
+                    .filter_map(|v| v.as_str().map(PathBuf::from))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default(),
+    );
+    if roots.iter().any(|r| busy(r)) {
+        return Err(stop(
+            Status::Refused,
+            format!("Run {id} tidak bisa dihapus: repo-nya sedang dipakai run lain."),
+        ));
+    }
+    fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
 /// Apakah ada run lain yang sedang menulis di repo ini.
 #[must_use]
 pub fn busy(repo: &Path) -> bool {

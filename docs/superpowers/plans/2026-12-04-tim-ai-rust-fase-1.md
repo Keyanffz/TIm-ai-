@@ -1,5 +1,7 @@
 # tim-ai Rust Fase 0–1: Kerangka — Rencana Implementasi
 
+Rujukan berkas Python dalam rencana ini memakai commit `413a8ec`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Crate Rust `tim-ai` yang bisa di-build, dengan CLI lengkap (subcommand belum berisi), serta modul dasar `error`, `paths`, `config`, `schema`, `gitutil`, `events` yang setara dengan versi Python dan teruji.

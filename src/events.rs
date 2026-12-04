@@ -113,6 +113,25 @@ pub fn registered_in(registry: &Path) -> Vec<Registered> {
         .collect()
 }
 
+/// Tulis ulang daftar run tanpa baris rusak dan run yang foldernya sudah tidak ada.
+///
+/// # Errors
+/// Daftar tidak bisa ditulis.
+pub fn compact_in(registry: &Path) -> anyhow::Result<()> {
+    let Ok(text) = fs::read_to_string(registry) else {
+        return Ok(());
+    };
+    let kept: String = text
+        .lines()
+        .filter(|l| serde_json::from_str::<Registered>(l).is_ok_and(|r| r.run_dir.is_dir()))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let mut tmp = registry.as_os_str().to_owned();
+    tmp.push(".tmp");
+    fs::write(&tmp, kept)?;
+    fs::rename(&tmp, registry).with_context(|| format!("mengganti {}", registry.display()))
+}
+
 /// Folder run `id`: `<cwd>/.tim-ai/runs/<id>` kalau ada, lalu daftar run terdaftar.
 #[must_use]
 pub fn find_run(id: &str, cwd: &Path) -> Option<PathBuf> {

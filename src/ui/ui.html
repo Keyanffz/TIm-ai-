@@ -659,6 +659,13 @@ function renderNeed(s, busy) {
   const waiting = WAITING.includes(s.status);
   const failed = !waiting && !["running", "done", "cancelled"].includes(s.status) && s.error;
   const stale = s.status === "running" && !busy && s.stage !== "done";
+  if (s.stage === "done" && !busy) {
+    box.append(h("section", { class: "need", "aria-labelledby": "cleantitle" },
+      h("h2", { id: "cleantitle" }, "Riwayat run"),
+      h("p", {}, "Run ini sudah selesai. Hapus folder run (prompt, keluaran agen, dan laporan) kalau tidak diperlukan lagi. Kode di repo tidak tersentuh."),
+      h("div", { class: "acts" }, h("button", { type: "button", class: "btn danger", onclick: (e) => runAction("delete", e.currentTarget) }, "Hapus run"))));
+    return;
+  }
   if (!waiting && !failed && !stale) return;
   const canAct = !busy && s.stage !== "done";
   const msg = s.status === "waiting_approval" ? "Baca rencananya di bagian Isi di bawah, lalu setujui atau batalkan." : stale ? "Prosesnya berhenti tanpa catatan (terminal ditutup atau komputer tidur). Lanjutkan untuk meneruskan dari tahap ini." : s.error || "";
@@ -682,12 +689,18 @@ function renderNeed(s, busy) {
 
 async function runAction(action, el) {
   if (action === "cancel" && !confirm("Batalkan run ini? Perubahan kode yang sudah ditulis tetap ada di repo.")) return;
+  if (action === "delete" && !confirm("Hapus folder run ini? Prompt, keluaran agen, dan laporannya hilang permanen. Kode di repo tidak tersentuh.")) return;
   el.disabled = true;
   const noteEl = $("note");
   try {
     await postJson(`/api/run/${current}/${action}`, action === "resume" && noteEl && noteEl.value.trim() ? { note: noteEl.value.trim() } : {});
     noteDraft = { run: null, value: "" };
-    $("stamp").textContent = { approve: "rencana disetujui", resume: "run dilanjutkan", cancel: "run dibatalkan" }[action];
+    $("stamp").textContent = { approve: "rencana disetujui", resume: "run dilanjutkan", cancel: "run dibatalkan", delete: "run dihapus" }[action];
+    if (action === "delete") {
+      history.replaceState(null, "", location.pathname);
+      current = null;
+      data = null;
+    }
     setTimeout(tick, 600);
   } catch (err) {
     el.disabled = false;

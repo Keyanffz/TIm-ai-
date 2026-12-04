@@ -38,6 +38,8 @@ pub enum Cmd {
     DbCheck(RepoArgs),
     /// cek login, env, dan file instruksi
     Doctor(RepoArgs),
+    /// hapus riwayat run yang sudah selesai (tanpa --yes hanya menampilkan daftarnya)
+    Clean(CleanArgs),
 }
 
 /// Opsi bersama `run`, `plan`, dan `review`.
@@ -134,6 +136,18 @@ pub struct VaultArgs {
 }
 
 #[derive(Args, Debug)]
+pub struct CleanArgs {
+    /// id run tertentu; tanpa id dipilih run selesai di luar yang terbaru
+    pub ids: Vec<String>,
+    /// jumlah run selesai terbaru yang tetap disimpan
+    #[arg(long, default_value_t = 5)]
+    pub keep: usize,
+    /// benar-benar hapus (tanpa ini hanya daftar)
+    #[arg(long)]
+    pub yes: bool,
+}
+
+#[derive(Args, Debug)]
 pub struct RepoArgs {
     #[arg(long, default_value = ".")]
     pub repo: PathBuf,
@@ -147,6 +161,7 @@ pub async fn main() -> anyhow::Result<u8> {
     let cli = Cli::parse();
     match cli.cmd {
         Cmd::Doctor(a) => cmd_doctor(&a.repo).await,
+        Cmd::Clean(a) => cmd_clean(&a),
         Cmd::Vault(a) => cmd_vault(a.path),
         Cmd::DbCheck(a) => cmd_db_check(&a.repo),
         Cmd::Status(a) => Ok(cmd_status(a.id.as_deref(), &a.repo)),
@@ -304,6 +319,80 @@ async fn cmd_audit_ai(repo: &Path, full: bool) -> anyhow::Result<u8> {
 fn git_root(repo: &Path) -> anyhow::Result<PathBuf> {
     let abs = std::path::absolute(repo).unwrap_or_else(|_| repo.to_path_buf());
     gitutil::toplevel(&abs).ok_or_else(|| Stop::new(Status::Refused, "Bukan repo git.").into())
+}
+
+fn dir_size(dir: &Path) -> u64 {
+    std::fs::read_dir(dir).map_or(0, |entries| {
+        entries
+            .filter_map(Result::ok)
+            .map(|e| {
+                let p = e.path();
+                if p.is_dir() {
+                    dir_size(&p)
+                } else {
+                    e.metadata().map_or(0, |m| m.len())
+                }
+            })
+            .sum()
+    })
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn megabytes(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / 1_048_576.0)
+}
+
+fn cmd_clean(a: &CleanArgs) -> anyhow::Result<u8> {
+    let rows = events::registered();
+    let finished =
+        |r: &events::Registered| events::read_json(&r.run_dir.join("state.json")).is_some_and(|s| s["stage"] == "done");
+    let targets: Vec<events::Registered> = if a.ids.is_empty() {
+        rows.into_iter().filter(|r| finished(r)).skip(a.keep).collect()
+    } else {
+        let mut picked = Vec::new();
+        for id in &a.ids {
+            let r = rows
+                .iter()
+                .find(|r| &r.id == id)
+                .ok_or_else(|| refused(format!("run '{id}' tidak ditemukan")))?;
+            if !finished(r) {
+                return Err(refused(format!(
+                    "Run {id} belum selesai; batalkan dulu kalau memang ingin dihapus."
+                )));
+            }
+            picked.push(r.clone());
+        }
+        picked
+    };
+    if targets.is_empty() {
+        say("Tidak ada run yang perlu dihapus.");
+        return Ok(0);
+    }
+    let total: u64 = targets.iter().map(|r| dir_size(&r.run_dir)).sum();
+    for r in &targets {
+        let s = events::read_json(&r.run_dir.join("state.json")).unwrap_or_default();
+        let feature: String = flow::norm(&flow::s_of(&s, "feature")).chars().take(50).collect();
+        say(&format!("- {}  {}  {feature}", r.id, megabytes(dir_size(&r.run_dir))));
+    }
+    if !a.yes {
+        say(&format!(
+            "Akan dihapus {} run ({}). Jalankan lagi dengan --yes untuk menghapus.",
+            targets.len(),
+            megabytes(total)
+        ));
+        return Ok(0);
+    }
+    let mut removed = 0;
+    for r in &targets {
+        match flow::remove_run(&r.run_dir) {
+            Ok(()) => removed += 1,
+            Err(e) if !a.ids.is_empty() => return Err(e),
+            Err(e) => say(&format!("Dilewati {}: {e}", r.id)),
+        }
+    }
+    events::compact_in(&events::registry_path())?;
+    say(&format!("Dihapus {removed} run ({}).", megabytes(total)));
+    Ok(0)
 }
 
 fn cmd_vault(path: Option<PathBuf>) -> anyhow::Result<u8> {

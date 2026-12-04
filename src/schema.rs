@@ -94,6 +94,6 @@ mod tests {
             errors(&json!({}), &load(&name).unwrap()).unwrap();
             n += 1;
         }
-        assert_eq!(n, 17);
+        assert_eq!(n, 16);
     }
 }

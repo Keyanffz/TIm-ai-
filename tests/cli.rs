@@ -1,4 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::missing_panics_doc, clippy::must_use_candidate)]
+use std::io::Write as _;
 
 use assert_cmd::Command;
 use predicates::str::contains;
@@ -120,4 +121,54 @@ fn status_without_runs() {
         .assert()
         .success()
         .stdout(contains("Belum ada run."));
+}
+
+fn fake_run(tmp: &std::path::Path, id: &str, stage: &str) -> std::path::PathBuf {
+    let repo = tmp.join("repo");
+    let dir = repo.join(".tim-ai/runs").join(id);
+    std::fs::create_dir_all(dir.join("prompts")).unwrap();
+    std::fs::write(dir.join("state.json"), format!("{{\"id\": \"{id}\", \"repo\": {:?}, \"stage\": \"{stage}\", \"status\": \"done\", \"feature\": \"f\", \"round\": 0}}", repo.to_str().unwrap())).unwrap();
+    std::fs::write(dir.join("prompts/pm-r0.md"), "x".repeat(2000)).unwrap();
+    let reg = tmp.join("state/runs.jsonl");
+    std::fs::create_dir_all(reg.parent().unwrap()).unwrap();
+    let line = format!(
+        "{{\"id\": \"{id}\", \"repo\": {:?}, \"run_dir\": {:?}, \"ts\": \"t\"}}\n",
+        repo.to_str().unwrap(),
+        dir.to_str().unwrap()
+    );
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&reg)
+        .unwrap()
+        .write_all(line.as_bytes())
+        .unwrap();
+    dir
+}
+
+#[test]
+fn clean_lists_then_deletes_finished_runs_beyond_keep() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let old = fake_run(tmp.path(), "r1-lama", "done");
+    let waiting = fake_run(tmp.path(), "r2-menunggu", "implement");
+    let newer = fake_run(tmp.path(), "r3-baru", "done");
+    let newest = fake_run(tmp.path(), "r4-terbaru", "done");
+    let run = |args: &[&str]| tim().args(args).env("TIM_AI_STATE", tmp.path().join("state")).assert();
+    run(&["clean", "--keep", "2"])
+        .success()
+        .stdout(contains("r1-lama"))
+        .stdout(contains("--yes"));
+    assert!(old.exists());
+    run(&["clean", "--keep", "2", "--yes"])
+        .success()
+        .stdout(contains("Dihapus 1 run"));
+    assert!(!old.exists() && waiting.exists() && newer.exists() && newest.exists());
+    let reg = std::fs::read_to_string(tmp.path().join("state/runs.jsonl")).unwrap();
+    assert!(!reg.contains("r1-lama") && reg.contains("r2-menunggu"));
+    run(&["clean", "r2-menunggu", "--yes"])
+        .code(2)
+        .stdout(contains("belum selesai"));
+    assert!(waiting.exists());
+    run(&["clean", "r3-baru", "--yes"]).success();
+    assert!(!newer.exists() && newest.exists());
 }

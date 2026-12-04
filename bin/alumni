@@ -29,7 +29,7 @@ use_node() {
 if [ "$1" = "resume" ]; then
   shift; split_ui "$@"; use_node; cd "$REPO" || exit 1
   [ "${DRY:-0}" = "1" ] && { echo "[DRY] node $(node -v), COMPARE_PAGES=${COMPARE_PAGES:-}, tim-ai resume ${args[*]}"; exit 0; }
-  exec "$HERE/bin/tim-ai" resume "${args[@]}"
+  exec "$HERE/target/release/tim-ai" resume "${args[@]}"
 fi
 
 if [ "$1" = "-f" ]; then
@@ -53,4 +53,4 @@ if [ "${DRY:-0}" = "1" ]; then
   echo "[DRY] tim-ai run $* <tugas + aturan>"
   exit 0
 fi
-exec "$HERE/bin/tim-ai" run "$@" "$task Aturan: $ATURAN"
+exec "$HERE/target/release/tim-ai" run "$@" "$task Aturan: $ATURAN"

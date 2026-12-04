@@ -753,7 +753,7 @@ async fn run_action(
         Ok(b) => b,
         Err(r) => return r,
     };
-    if !matches!(action.as_str(), "approve" | "resume" | "cancel") {
+    if !matches!(action.as_str(), "approve" | "resume" | "cancel" | "delete") {
         return error(StatusCode::NOT_FOUND, "tidak ditemukan");
     }
     let Some(rec) = st.find(&id) else {
@@ -770,6 +770,10 @@ async fn run_action(
     let checked = (|| -> anyhow::Result<()> {
         if action == "cancel" {
             return flow::cancel(&run, "Dibatalkan dari dashboard.");
+        }
+        if action == "delete" {
+            flow::remove_run(&rec.run_dir)?;
+            return events::compact_in(&st.registry);
         }
         flow::ensure_pm_run(&run)?;
         if run.roots().iter().any(|r| flow::busy(r)) {

@@ -1,5 +1,7 @@
 # tim-ai versi Rust: rancangan
 
+Rujukan kode orkestrator Python dalam rancangan ini memakai commit `413a8ec`.
+
 Tanggal: 2026-12-04. Status: disetujui Key 2026-12-04.
 Konvensi bahasa dan framework (wajib diikuti): `~/Documents/Second Brain/_Umum/Stack/Rust.md` dan `_Umum/Stack/Axum.md`.
 Cara kerja tim-ai sekarang: `dokumentasi.md` dan `Projects/tim-ai/tim-ai - Arsitektur.md` di vault.

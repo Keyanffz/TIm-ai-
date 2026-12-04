@@ -1,5 +1,7 @@
 # tim-ai Rust Fase 2: proses dan agen — Rencana
 
+Rujukan berkas Python dalam rencana ini memakai commit `413a8ec`.
+
 > Eksekusi inline (superpowers:executing-plans). Spec: `docs/superpowers/specs/2026-12-04-tim-ai-rust-design.md`. Konvensi: catatan stack Rust bagian "Menjalankan proses".
 
 **Goal:** `runner` (menjalankan perintah dengan env bersih, grup proses, timeout), `agents` (argumen CLI claude/codex/agy, parse keluaran, katalog model), dan perintah `doctor`, setara `tim_ai/runner.py`, `tim_ai/agents.py`, `cli.cmd_doctor`.

@@ -9,7 +9,7 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$HOME/Documents/Udinus/Semester 5/alumni-bengkod-web"
-TIM="$HERE/bin/tim-ai"
+TIM="$HERE/target/release/tim-ai"
 
 declare -A BRANCH TEXT MSG
 

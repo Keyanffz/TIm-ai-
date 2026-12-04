@@ -207,3 +207,25 @@ async fn start_run_reports_early_exit_without_waiting() {
         start.elapsed()
     );
 }
+
+#[tokio::test]
+async fn delete_action_removes_finished_run_only() {
+    let f = fixture();
+    let reg = f.tmp.path().join("state/runs.jsonl");
+    let mk = |id: &str, stage: &str| {
+        let dir = f.tmp.path().join("repo/.tim-ai/runs").join(id);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("state.json"), json!({"id": id, "repo": f.tmp.path().join("repo"), "stage": stage, "mode": "run", "team_pm": "pm", "roles": {}}).to_string()).unwrap();
+        crate::events::register_in(&reg, id, &f.tmp.path().join("repo"), &dir).unwrap();
+        dir
+    };
+    let done = mk("selesai", "done");
+    let running = mk("jalan", "implement");
+    let (code, body) = send(&f.app, post("POST", "/api/run/jalan/delete", &json!({}))).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    assert!(running.exists());
+    let (code, body) = send(&f.app, post("POST", "/api/run/selesai/delete", &json!({}))).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert!(!done.exists());
+    assert!(!std::fs::read_to_string(&reg).unwrap().contains("selesai"));
+}

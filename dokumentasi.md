@@ -28,6 +28,17 @@ Perintah, flag, kode keluar, isi folder run, dan env (`TIM_AI_CONFIG`, `TIM_AI_S
 - Validasi JSON memakai crate `jsonschema` (Draft 2020-12). Pesan galat untuk agen sekarang berbahasa Inggris.
 - Waktu habis agen: SIGTERM ke seluruh grup proses, tunggu 3 detik, lalu SIGKILL.
 
+### Hapus riwayat run
+
+```bash
+tim-ai clean              # daftar run selesai di luar 5 terbaru, beserta ukurannya
+tim-ai clean --yes        # hapus daftar itu
+tim-ai clean ID --yes     # hapus satu run tertentu
+tim-ai clean --keep 0 --yes
+```
+
+Hanya run yang sudah selesai (termasuk yang dibatalkan) dan repo-nya tidak sedang dipakai run lain. Folder run dihapus permanen; kode di repo tidak tersentuh. `runs.jsonl` dirapikan sesudahnya. Di dashboard, run yang selesai punya tombol "Hapus run" dengan konfirmasi.
+
 ### Peta berkas
 
 | Berkas | Isi |
@@ -57,7 +68,7 @@ Keluaran `tim-ai vault`, `tim-ai audit` (dua repo), dan `tim-ai status` dibandin
 
 ### Rollback
 
-Versi Python masih ada di `tim_ai/` dan `bin/tim-ai`, tetapi butuh `config.toml` lama (`git show HEAD:config.toml` setelah versi Python di-commit) dan `tim_ai/ui.html` (sekarang `src/ui/ui.html`). Arahkan lagi `~/.local/bin/tim-ai` ke `bin/tim-ai`.
+Ambil versi Python dari commit `413a8ec`.
 
 ## Fase 1: Second Brain
 
