@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Cek `skylos done` tanpa menjalankan tes (verify sudah menjalankannya). Gagal hanya untuk cek berstatus blokir:
+tes dilemahkan, secret, cek dibungkam. Kode baru tanpa pemanggil dan impor palsu tidak menggagalkan (impor palsu ditangkap `skylos . --gate`). Kode keluar: 0 lulus, 1 ada yang gagal, 127 skylos tidak bisa dijalankan."""
+import json
+import subprocess
+import sys
+
+try:
+    p = subprocess.run(["skylos", "done", "--base", "HEAD", "--no-tests", "--format", "json"], capture_output=True, text=True)
+    checks = json.loads(p.stdout)["checks"]
+except (OSError, ValueError, KeyError) as e:
+    print(f"skylos done tidak bisa dijalankan: {e}")
+    sys.exit(127)
+bad = [c for c in checks if c["mode"] == "block" and c["status"] == "fail"]
+for c in bad:
+    print(f"{c['id']}: {(c.get('evidence') or {}).get('summary', 'gagal')}")
+    for f in c.get("findings") or []:
+        print(f"  {f['file']}:{f['line']} {f['rule']} {f['message']}")
+sys.exit(1 if bad else 0)

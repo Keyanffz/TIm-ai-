@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "summary", "points"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["ok", "revise"]},
+    "summary": {"type": "string", "minLength": 1},
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "point", "evidence", "suggestion"],
+        "properties": {
+          "severity": {"type": "string", "enum": ["major", "minor"]},
+          "point": {"type": "string", "minLength": 1},
+          "evidence": {"type": "string"},
+          "suggestion": {"type": "string"}
+        }
+      }
+    }
+  }
+}

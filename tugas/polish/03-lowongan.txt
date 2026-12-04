@@ -1,0 +1,46 @@
+Samakan tampilan fitur lowongan dengan prototype.
+
+FOKUS RUN INI: BAGIAN B hanya untuk halaman lowongan, lowongan/[id], lowongan/baru, dan pengajuan (fitur BK-09). Halaman atau poin lain di luar fokus ini jangan disentuh (akan dikerjakan di run terpisah).
+
+KONTEKS
+Branch sudah dibuat dari development terbaru. PR #4 (BK-07 profil dan pengaturan), #5 (BK-08 data CV), #6 (BK-09 lowongan) dan #7 (BK-10 proyek) sudah merged dengan VERDICT APPROVE dari PL. PL meminta dua hal: (A) merapikan catatan LOW, dan (B) menyamakan tampilan dengan prototype statis di /home/keynaffz/Documents/Udinus/Semester 5/alumni-bengkod-prototype.
+
+BATAS SCOPE
+- Kerjakan hanya fitur milikku: src/features/data-cv, src/features/lowongan, src/features/proyek, dan halaman terkait di src/app/(portal)/alumni/(shell)/: profil, profil/edit, pengaturan, data-cv, data-cv/kategori, lowongan, lowongan/[id], lowongan/baru, proyek, proyek/[id], proyek/baru.
+- Jangan sentuh fitur atau halaman tim lain (beranda, karya, direktori, tracer, koordinator, auth, landing, notifikasi, pengumuman).
+- IZIN UBAH: SEMUA. Kamu boleh mengubah file apa pun di repo ini yang dibutuhkan, termasuk area yang di AGENTS.md biasanya terlarang (src/shared/**, layout dan PortalShell, komponen ui, tipe, config, stub dev, schema). Ini izin eksplisit dari pemilik repo. Perubahan di luar fitur milikku dan halaman terkaitnya wajib disebut di ringkasan (file dan alasannya) supaya bisa dinilai di PR. Tetap jangan commit atau push, jangan npm install paket baru (lockfile tidak berubah), dan jangan mengubah fitur atau halaman tim lain kecuali lewat komponen bersama.
+- Navbar, sidebar, dan header (PortalShell) juga harus sama dengan prototype: ubah langsung di komponen bersamanya, sekali untuk semua halaman. Setelah mengubah komponen bersama, jalankan seluruh tes supaya halaman tim lain tidak rusak.
+- Jangan npm install paket baru.
+- Ikuti aturan AGENTS.md: fetch hanya lewat services/, TanStack Query, validasi zod, tanpa any, tanpa data mock di runtime, tanpa nim dan whatsappNumber publik. Setiap perubahan logika atau schema harus ada unit test Vitest di __tests__/.
+
+BAGIAN B: SAMAKAN TAMPILAN DENGAN PROTOTYPE
+Acuan visual, hanya baca, jangan diubah (prototype = /home/keynaffz/Documents/Udinus/Semester 5/alumni-bengkod-prototype):
+- Aturan desain: prototype/DESIGN.md, prototype/SPEC.md, prototype/FLOW.md, plus docs/DESIGN.md di repo web.
+- CSS dan aset: prototype/alumni/assets/ (css, img, js) dan prototype/assets/.
+- Pemetaan halaman web ke prototype (semua di prototype/alumni/):
+  - /alumni/lowongan -> lowongan.html
+  - /alumni/lowongan/[id] -> detail-lowongan.html
+  - /alumni/lowongan/baru -> bagikan-lowongan.html
+  - tab "Pengajuan" atau lamaran lowongan -> lowongan-pengajuan.html
+
+Yang harus dibandingkan per halaman (baca HTML dan CSS prototype, bandingkan dengan komponen React-nya):
+- Struktur dan urutan section, hierarki heading, label dan teks UI.
+- Warna, token, tipografi, ukuran font, spacing, radius, border, shadow.
+- Layout grid dan breakpoint responsif (mobile, tablet, desktop).
+- Gaya komponen: kartu, badge, tombol, input, tab, tabel, drawer, dialog, empty state, skeleton, dan state hover/focus/disabled.
+- Ikon dan ilustrasi. Pakai aset yang sudah ada di public/ kalau ada. Kalau butuh aset dari prototype, salin ke public/ di dalam scope-ku dan jangan hotlink.
+
+Aturan penyamaan:
+- Samakan tampilan dengan yang kubuat saja, yaitu halaman di atas. Jangan menyentuh halaman prototype lain.
+- Target: tampilan, struktur, isi, urutan bagian, dan perilaku halaman SAMA dengan prototype, kecuali data contoh. Kalau itu berarti menambah atau menghapus bagian, mengubah model data, atau mengisi stub dev dengan field baru, lakukan dan catat di ringkasan. Jangan merusak validasi dan alur yang sudah APPROVE tanpa alasan; ubah tes yang perilakunya memang berubah. Kontrak backend yang sebenarnya tidak bisa diubah dari sini: catat sebagai usulan di Pertanyaan terbuka.
+- Pakai komponen reusable yang ada (Button, FormInput, Alert, Card) bila hasilnya sama dengan prototype. Kalau tidak sama, ubah komponennya (boleh di src/shared) atau buat varian. Warna prototype yang belum punya token: tambahkan token di globals.css lalu pakai tokennya, jangan menulis hex langsung di kelas.
+- Tetap aksesibel: label, fokus keyboard, kontras, aria pada dialog dan drawer.
+- IZIN BROWSER: YA. Kamu boleh menjalankan browser dan dev server untuk memeriksa hasil, lewat perintah `compare-ui` (sudah termasuk di verifikasi). Menjalankannya sendiri: `node '/home/keynaffz/Documents/Udinus/Semester 5/tim-ai/bin/compare-ui.mjs' <halaman>` dengan halaman: lowongan, lowongan-baru. Perintah itu membuka prototype dan web, membandingkan hasil render seluruh halaman (SHELL: sidebar dan header; ISI: main), dan menulis laporan lengkap ke /tmp/compare-ui/<halaman>-laporan.txt (baca dengan Read). Target semuanya nol: beda gaya, tata letak melewati batas 100px, teks nyata hanya di prototype, dan teks nyata hanya di web. Data contoh (nama, judul, tanggal, angka dari data) diabaikan otomatis; daftar abaikan tambahan hanya diisi pemilik repo, jangan mengedit compare-ui. Server dev dinyalakan dan dimatikan oleh compare-ui; jangan ambil screenshot sendiri.
+
+TAHAP PLANNER
+Buat daftar selisih per halaman (prototype vs implementasi sekarang) dan urutkan perubahan per halaman supaya bisa diaudit. Tandai selisih yang butuh keputusanku di "Pertanyaan terbuka", terutama kalau perubahan menyentuh area di luar scope.
+
+KRITERIA SELESAI
+- Setiap halaman di pemetaan sudah sama dengan prototype (kecuali data contoh): `compare-ui` untuk lowongan, lowongan-baru nol di SHELL dan ISI. Perubahan di luar folder fitur (komponen bersama, PortalShell, stub dev) tercantum di ringkasan beserta alasannya.
+- `npm run lint`, `npx tsc --noEmit`, `npm run test`, dan `npm run build` lulus tanpa warning baru.
+- Jangan commit atau push. Aku yang commit.

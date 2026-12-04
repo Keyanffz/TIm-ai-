@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "summary", "criteria", "findings"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["approve", "revise", "blocked"]},
+    "summary": {"type": "string", "minLength": 1},
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterion", "status", "evidence"],
+        "properties": {
+          "criterion": {"type": "string", "minLength": 1},
+          "status": {"type": "string", "enum": ["met", "unmet", "unclear"]},
+          "evidence": {"type": "string"}
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "file", "line", "reason", "suggestion"],
+        "properties": {
+          "severity": {"type": "string", "enum": ["blocker", "major", "minor"]},
+          "file": {"type": "string"},
+          "line": {"type": "integer"},
+          "reason": {"type": "string", "minLength": 1},
+          "suggestion": {"type": "string"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "answers"],
+  "properties": {
+    "summary": {"type": "string", "minLength": 1},
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question", "decision", "answer", "basis"],
+        "properties": {
+          "question": {"type": "string", "minLength": 1},
+          "decision": {"type": "string", "enum": ["answered", "default", "escalate"]},
+          "answer": {"type": "string"},
+          "basis": {"type": "string"}
+        }
+      }
+    }
+  }
+}

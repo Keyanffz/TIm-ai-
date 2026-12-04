@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Jalankan tim-ai di repo alumni-bengkod-web: Node 22, aturan repo, cd, lalu tim-ai run. Satu perintah dari folder mana pun.
+# Pakai:  alumni "teks tugas" [opsi tim-ai run, mis. --auto]
+#         alumni -f tugas/polish/01-profil.txt [--auto]     (tugas dibaca dari berkas)
+#         alumni -f berkas.txt --ui profil,pengaturan       (verify juga membandingkan tampilan dengan prototype; halaman: profil, profil-edit, pengaturan)
+#         alumni resume <id-run> --note "jawaban" [--ui ...] (lanjutkan run yang berhenti, tetap Node 22 dan compare-ui)
+#         alumni BK-08 [BK-09 ...]                          (tiket NAFI, diteruskan ke alumni-run.sh)
+# Uji:    DRY=1 alumni -f berkas.txt                        (hanya mencetak, tidak menjalankan tim-ai)
+set -uo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+REPO="$HOME/Documents/Udinus/Semester 5/alumni-bengkod-web"
+
+# --ui halaman[,halaman]: isi COMPARE_PAGES untuk perintah verify compare-ui. Sisa argumen masuk ke array args.
+split_ui() {
+  args=()
+  while [ $# -gt 0 ]; do
+    case "$1" in --ui) export COMPARE_PAGES="${2:?--ui butuh nama halaman, mis. profil,pengaturan}"; shift 2 ;; *) args+=("$1"); shift ;; esac
+  done
+}
+use_node() {
+  # shellcheck disable=SC1090
+  source "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 && nvm use 22 >/dev/null || { echo "Gagal memakai Node 22 lewat nvm."; exit 1; }
+}
+
+[ $# -ge 1 ] || { sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ "$1" =~ ^BK-[0-9]+$ ]] && exec bash "$HERE/alumni-run.sh" "$@"
+
+if [ "$1" = "resume" ]; then
+  shift; split_ui "$@"; use_node; cd "$REPO" || exit 1
+  [ "${DRY:-0}" = "1" ] && { echo "[DRY] node $(node -v), COMPARE_PAGES=${COMPARE_PAGES:-}, tim-ai resume ${args[*]}"; exit 0; }
+  exec "$HERE/bin/tim-ai" resume "${args[@]}"
+fi
+
+if [ "$1" = "-f" ]; then
+  f="${2:-}"; [ -f "$f" ] || f="$HERE/$f"  # path relatif yang tidak ketemu dicari juga di folder tim-ai
+  [ -f "$f" ] || { echo "Berkas tidak ada: ${2:-}"; exit 2; }
+  task="$(cat "$f")"; shift 2
+else
+  task="$1"; shift
+fi
+
+split_ui "$@"; set -- "${args[@]+"${args[@]}"}"
+use_node
+# shellcheck disable=SC1091
+source "$HERE/alumni-aturan.sh"
+cd "$REPO" || exit 1
+
+echo "Node $(node -v) | branch $(git branch --show-current) | aturan ${#ATURAN} karakter | tugas ${#task} karakter"
+git status --short
+
+if [ "${DRY:-0}" = "1" ]; then
+  echo "[DRY] tim-ai run $* <tugas + aturan>"
+  exit 0
+fi
+exec "$HERE/bin/tim-ai" run "$@" "$task Aturan: $ATURAN"

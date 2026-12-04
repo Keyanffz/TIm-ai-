@@ -1,0 +1,196 @@
+vault = "~/Documents/Second Brain"
+max_rounds = 5
+writer_only = []
+verify_timeout = 600
+plan_rounds = 3
+max_questions = 5
+audit_llm = "auto"
+audit_timeout = 600
+security_ai = "auto"
+
+[roles]
+
+[roles.pm]
+kind = "product"
+label = "Product Manager"
+agent = "codex"
+fallback = ["claude", "manual"]
+timeout = 900
+models = { codex = "gpt-6.2-sol", claude = "opus" }
+efforts = { codex = "high", claude = "medium" }
+
+[roles.arsitek]
+kind = "architect"
+label = "Arsitek"
+agent = "codex"
+fallback = ["claude", "manual"]
+timeout = 900
+models = { codex = "gpt-6.2-sol", claude = "opus" }
+efforts = { codex = "high", claude = "medium" }
+
+[roles.desainer]
+kind = "designer"
+label = "Desainer"
+agent = "codex"
+fallback = ["claude", "manual"]
+timeout = 900
+models = { codex = "gpt-6.2-sol", claude = "opus" }
+efforts = { codex = "high", claude = "medium" }
+
+[roles.kritikus]
+agent = "claude"
+fallback = ["codex", "manual"]
+timeout = 900
+label = "Kritikus rencana (Opus)"
+focus = "Cek apakah rencana menyelesaikan permintaan, sesuai kode yang ada, tidak berlebihan, dan punya kriteria selesai yang bisa dites."
+kind = "critic"
+
+[roles.kritikus.models]
+claude = "opus"
+codex = "gpt-6.2-astra"
+
+[roles.kritikus.efforts]
+claude = "low"
+codex = "medium"
+
+[roles.implementer]
+agent = "agy"
+fallback = ["agy:claude-sonnet-5-5-medium", "codex", "claude"]
+timeout = 3600
+
+[roles.implementer.models]
+agy = "gemini-4-neon-high"
+claude = "sonnet"
+codex = "gpt-6.2-sol"
+
+[roles.implementer.efforts]
+claude = "high"
+codex = "high"
+
+[roles.qa]
+kind = "qa"
+label = "QA"
+agent = "agy"
+fallback = ["agy:claude-sonnet-5-5-medium", "codex", "claude"]
+timeout = 3600
+models = { agy = "gemini-4-neon-high", claude = "sonnet", codex = "gpt-6.2-sol" }
+efforts = { claude = "high", codex = "high" }
+
+[roles.backend]
+kind = "backend"
+label = "Backend"
+agent = "agy"
+fallback = ["agy:claude-sonnet-5-5-medium", "codex", "claude"]
+timeout = 3600
+models = { agy = "gemini-4-neon-high", claude = "sonnet", codex = "gpt-6.2-sol" }
+efforts = { claude = "high", codex = "high" }
+
+[roles.mobile]
+kind = "mobile"
+label = "Mobile"
+agent = "agy"
+fallback = ["agy:claude-sonnet-5-5-medium", "codex", "claude"]
+timeout = 3600
+models = { agy = "gemini-4-neon-high", claude = "sonnet", codex = "gpt-6.2-sol" }
+efforts = { claude = "high", codex = "high" }
+
+[roles.web]
+kind = "web"
+label = "Web"
+agent = "agy"
+fallback = ["agy:claude-sonnet-5-5-medium", "codex", "claude"]
+timeout = 3600
+models = { agy = "gemini-4-neon-high", claude = "sonnet", codex = "gpt-6.2-sol" }
+efforts = { claude = "high", codex = "high" }
+
+[roles.tech_lead]
+kind = "tech_lead"
+label = "Tech Lead"
+agent = "codex"
+fallback = ["claude", "agy"]
+timeout = 900
+models = { codex = "gpt-6.2-sol", claude = "sonnet", agy = "gemini-4-neon-medium" }
+efforts = { codex = "medium", claude = "medium" }
+
+[roles.auditor]
+kind = "auditor"
+label = "Audit akhir (Opus)"
+agent = "claude"
+fallback = ["codex", "manual"]
+timeout = 1200
+focus = "Petakan kriteria selesai ke bukti dan tafsirkan cek otomatis yang gagal atau perlu dilihat."
+
+[roles.auditor.models]
+claude = "opus"
+codex = "gpt-6.2-sol"
+
+[roles.auditor.efforts]
+claude = "high"
+codex = "high"
+
+[roles.keamanan]
+kind = "security"
+label = "Pemeriksa keamanan (hemat)"
+agent = "claude"
+fallback = ["codex", "manual"]
+timeout = 1200
+focus = "Cari kelemahan keamanan di kode baru yang tidak bisa ditemukan cek otomatis."
+
+[roles.keamanan.models]
+claude = "sonnet"
+codex = "gpt-6.2-sol"
+
+[roles.keamanan.efforts]
+claude = "medium"
+codex = "medium"
+
+[roles.perbaikan]
+agent = "claude"
+fallback = ["codex"]
+timeout = 1800
+label = "Perbaikan audit (Opus)"
+focus = "perbaikan audit"
+kind = "fixer"
+
+[roles.perbaikan.models]
+claude = "opus"
+codex = "gpt-6.2-sol"
+
+[roles.perbaikan.efforts]
+claude = "medium"
+codex = "medium"
+
+[agents]
+claude = ["claude"]
+codex = ["codex"]
+agy = ["agy"]
+
+[env]
+remove = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDECODE", "OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_BASE_URL", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_APPLICATION_CREDENTIALS", "AGY_ADC_AUTH"]
+remove_prefixes = ["CLAUDE_CODE_", "CLAUDE_AGENT_SDK_"]
+
+[projects]
+
+[projects."/home/keynaffz/Documents/Udinus/Semester 5/TK_TA8_FE"]
+verify = ["npm run lint", "npm run typecheck", "npm run check:slop"]
+
+[projects."/home/keynaffz/Documents/Udinus/Semester 5/bot-pribadi"]
+verify = ["bash -c 'source ~/.nvm/nvm.sh && nvm use 24 >/dev/null && npm run check'"]
+
+[projects."/home/keynaffz/Documents/Udinus/Semester 5/tim-ai"]
+verify = ["python3 -B -m unittest discover -s tests"]
+
+[projects."/home/keynaffz/Documents/Udinus/Semester 5/alumni-bengkod-web"]
+verify = ["npm run lint", "npm run typecheck", "npm test", "npx prettier --check src e2e", "npm run build", "node '/home/keynaffz/Documents/Udinus/Semester 5/tim-ai/bin/compare-ui.mjs'"]
+allow = ["npm run format:check", "npx prettier --write src e2e", "npx vitest", "npx tsc", "npx eslint"]
+
+# [repos."/path/ke/repo-utama"]
+# backend = "/path/ke/repo-backend"
+# mobile = "/path/ke/repo-flutter"
+# web = "/path/ke/repo-web"
+
+[skills]
+antislop-ui = "~/.agents/skills/antislop-ui/SKILL.md"
+antislop-layoutmobile = "~/.agents/skills/antislop-layoutmobile/SKILL.md"
+figma-use = "~/.codex/plugins/cache/claude-plugins-official/figma/2.2.211/skills/figma-use/SKILL.md"
+security = "~/.claude/skills/security-audit/SKILL.md"

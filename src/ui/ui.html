@@ -1,0 +1,1675 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tim-ai · buku jaga</title>
+<style>
+/*
+  Arah desain (Design Read): dashboard lokal satu pengguna untuk memantau estafet antar-AI,
+  gaya buku jaga (catatan berlajur), ENERGY 1 / RHYTHM 2 / MOTION 1.
+  Kertas hangat dan tinta, satu aksen (oranye bata) hanya untuk "butuh kamu" dan kegagalan.
+  Judul serif dan data mono supaya identitas datang dari catatan bertabel, bukan kartu.
+  Tanpa font dari jaringan: ini alat lokal, jadi pakai font sistem.
+*/
+:root {
+  --paper: #f5f2ea; --panel: #fbf9f4; --ink: #1c1a16; --muted: #665f52; --rule: #d8d1c0; --rule-strong: #8f8777;
+  --attn: #a8340f; --on-attn: #fbf9f4; --ok: #2d6a3e; --mark: #ebe4d2;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: system-ui, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --r: 3px; --r-lg: 6px;
+  --gutter: clamp(14px, 2.2vw, 32px); --gap: clamp(16px, 2.2vw, 32px); --maxw: 1600px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #15130e; --panel: #1d1a14; --ink: #ece7da; --muted: #a69f8f; --rule: #37332a; --rule-strong: #7a7364;
+    --attn: #ff9468; --on-attn: #15130e; --ok: #86c797; --mark: #2a261d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #15130e; --panel: #1d1a14; --ink: #ece7da; --muted: #a69f8f; --rule: #37332a; --rule-strong: #7a7364;
+  --attn: #ff9468; --on-attn: #15130e; --ok: #86c797; --mark: #2a261d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, summary, select, label[for], label.check, input[type="checkbox"] { cursor: pointer; }
+button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity: .55; }
+:focus-visible { outline: 2px solid var(--attn); outline-offset: 2px; }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+h1, h2, h3, h4 { margin: 0; font-weight: 600; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+/* kerangka */
+.top { display: flex; align-items: baseline; gap: 12px 22px; padding: 12px max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter))) 8px; border-bottom: 2px solid var(--ink); flex-wrap: wrap; }
+.brand { font: italic 600 22px/1 var(--serif); letter-spacing: .01em; }
+.nav { display: flex; gap: 18px; }
+.nav button { background: none; border: 0; padding: 4px 0; color: var(--muted); border-bottom: 2px solid transparent; }
+.nav button[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+.top-end { margin-left: auto; display: flex; gap: 16px; align-items: baseline; }
+.stamp { color: var(--muted); font: 12px/1 var(--mono); }
+.link-btn { background: none; border: 0; padding: 2px 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.page { max-width: var(--maxw); margin: 0 auto; padding: 20px var(--gutter) 28px; }
+.runs-layout { display: grid; grid-template-columns: clamp(230px, 22vw, 300px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+#detail { min-width: 0; }
+@media (min-width: 901px) { .index { position: sticky; top: 16px; } }
+@media (max-width: 900px) { .runs-layout { grid-template-columns: 1fr; gap: 20px; } }
+@media (max-width: 640px) { .nav button, .link-btn { padding-block: 11px; } .top { gap: 0 18px; } }
+
+/* daftar run */
+.index h2 { font: 600 12px/1 var(--sans); color: var(--muted); text-transform: none; letter-spacing: 0; padding-bottom: 8px; border-bottom: 1px solid var(--rule-strong); }
+.index .new { margin: 12px 0; width: 100%; }
+.runlist { list-style: none; margin: 0; padding: 0; max-height: calc(100dvh - 190px); overflow: auto; }
+@media (max-width: 900px) { .runlist { max-height: 38dvh; } }
+.runlist button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rule); padding: 10px 12px; min-height: 44px; }
+.runlist button:hover { background: var(--mark); }
+.runlist button[aria-current="true"] { background: var(--mark); box-shadow: inset 3px 0 0 var(--ink); }
+.runlist .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; line-height: 1.3; }
+.runlist .m { display: flex; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+
+/* status */
+.st { font-weight: 600; }
+.st.ok { color: var(--ok); }
+.st.attn { color: var(--attn); }
+.st.run { color: var(--ink); }
+.st.off { color: var(--muted); font-weight: 400; }
+
+/* tombol */
+.btn { border: 1px solid var(--ink); background: transparent; border-radius: var(--r); padding: 7px 14px; min-height: 36px; font-weight: 600; }
+.btn:hover { background: var(--mark); }
+.btn:active { transform: translateY(1px); }
+.btn.solid { background: var(--ink); color: var(--paper); }
+.btn.solid:hover { background: var(--ink); opacity: .88; }
+.btn.attn { background: var(--attn); border-color: var(--attn); color: var(--on-attn); }
+.btn.attn:hover { background: var(--attn); opacity: .9; }
+.btn.quiet { border-color: var(--rule-strong); font-weight: 400; }
+.btn.danger { border-color: var(--rule-strong); color: var(--attn); font-weight: 400; }
+.link { background: none; border: 0; padding: 0; text-align: left; color: var(--ink); font: 12px/1.4 var(--mono); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+/* kepala run */
+.head h1 { font: 600 clamp(21px, 1.1vw + 16px, 28px)/1.25 var(--serif); letter-spacing: -.005em; overflow-wrap: anywhere; max-width: 34em; }
+.head .req { margin-top: 8px; max-width: 760px; }
+.head .req summary { color: var(--muted); font-size: 13px; width: max-content; }
+.head .req p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.head .line { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; }
+.head .facts { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 12px/1.5 var(--mono); color: var(--muted); }
+.head .facts b { color: var(--ink); font-weight: 600; }
+
+/* butuh kamu */
+.need { margin-top: 16px; border: 2px solid var(--attn); border-radius: var(--r-lg); padding: 14px 16px 16px; display: grid; gap: 10px; max-width: 860px; }
+.need h2 { font: 600 17px/1.3 var(--serif); color: var(--attn); }
+.need p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.need .acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.need label { display: grid; gap: 4px; font-weight: 600; }
+.live { margin-top: 12px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.clock { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* estafet */
+.sec-title { font: 600 12px/1 var(--sans); color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--rule-strong); margin-bottom: 12px; }
+.relay { margin-top: 24px; }
+.track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 16px; }
+.track li { border-top: 3px solid var(--rule); padding: 8px 0 12px; display: grid; gap: 3px; align-content: start; min-width: 0; }
+.track li.done { border-top-color: var(--ink); }
+.track li.cur { border-top-color: var(--attn); }
+.track li.live-on { position: relative; }
+.track li.cur.live-on { border-top-color: var(--rule-strong); }
+/* gelombang bergerak di atas tahap yang sedang jalan: tanda sistem masih bekerja */
+.track li.cur.live-on::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 8px; background: var(--ink);
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 4Q6 0 12 4T24 4' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
+  -webkit-mask: var(--wave) repeat-x 0 0 / 24px 8px; mask: var(--wave) repeat-x 0 0 / 24px 8px;
+  animation: wave 1.1s linear infinite;
+}
+@keyframes wave { to { -webkit-mask-position: 24px 0; mask-position: 24px 0; } }
+.track .name { font: 600 16px/1.2 var(--serif); }
+.track .state { font-size: 12px; color: var(--muted); }
+.track li.cur .state { color: var(--attn); font-weight: 600; }
+.track li.live-on .state { color: var(--ink); }
+.track .who { font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.track .who .sub { display: block; color: var(--muted); font: 12px/1.35 var(--mono); }
+.track li.todo .name { color: var(--muted); font-weight: 400; }
+.track.team-track { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 12px 16px; }
+.track .phase-link { justify-self: start; text-align: left; min-height: 44px; padding-inline: 0; }
+.phase-outline { margin-top: 12px; }
+.phase-outline > summary { padding-block: 8px; color: var(--muted); }
+.phase-outline .track { margin-top: 6px; }
+
+/* urutan kerja */
+.work { margin-top: 24px; }
+.worklist { list-style: none; margin: 0; padding: 0; max-width: 980px; }
+.worklist > li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.worklist > li:last-child { border-bottom: 1px solid var(--rule); }
+.worklist .no { font: 600 13px/1.6 var(--mono); color: var(--muted); }
+.worklist .ttl { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.worklist .ttl b { font: 600 16px/1.3 var(--serif); }
+.worklist .back { font: 600 11px/1.4 var(--mono); border: 1px solid var(--rule-strong); border-radius: 3px; padding: 0 5px; color: var(--muted); }
+.worklist .try { font: 12px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.worklist .try.cur { color: var(--ink); }
+.worklist .try .bad { color: var(--attn); }
+.worklist .sum { font-size: 13px; overflow-wrap: anywhere; }
+.worklist li.cur { background: var(--mark); box-shadow: inset 3px 0 0 var(--ink); padding-left: 8px; }
+.worklist li.todo .ttl b { color: var(--muted); font-weight: 400; }
+
+/* lembar bawah */
+.lower { margin-top: 24px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: var(--gap); align-items: start; }
+@media (max-width: 1180px) { .lower { grid-template-columns: 1fr; gap: 24px; } }
+.ledger { list-style: none; margin: 0; padding: 0; max-height: 460px; overflow: auto; border-bottom: 1px solid var(--rule); }
+.ledger li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.ledger .time { font: 12px/1.7 var(--mono); color: var(--muted); }
+.ledger .flow { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.ledger .who { font-weight: 600; }
+.ledger .arrow { color: var(--muted); }
+.ledger .note { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; margin-top: 2px; }
+.ledger li.fresh { background: var(--mark); }
+.empty { color: var(--muted); padding: 12px 0; max-width: 46ch; }
+.usage { width: 100%; border-collapse: collapse; font-size: 13px; }
+.usage th { text-align: left; font-weight: 600; color: var(--muted); padding: 0 8px 6px 0; border-bottom: 1px solid var(--rule-strong); font-size: 12px; }
+.usage td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; vertical-align: top; }
+.usage td.n, .usage th.n { text-align: right; }
+.usage .agent { font-family: var(--mono); font-weight: 600; }
+
+/* isi */
+.read { margin-top: 28px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 18px; border-bottom: 1px solid var(--rule-strong); margin-bottom: 14px; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 6px 0 7px; margin-bottom: -1px; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.files { margin: 0 0 12px; }
+.files summary { color: var(--muted); font-size: 13px; width: max-content; }
+.files > div { display: grid; gap: 4px; margin-top: 8px; }
+.view { max-width: 980px; }
+.view h4 { font: 600 15px/1.3 var(--serif); margin: 18px 0 6px; }
+.view ul, .view ol { margin: 0; padding-left: 22px; }
+.view li { margin: 3px 0; }
+.view p + p { margin-top: 8px; }
+pre { margin: 0; padding: 12px 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); overflow: auto; max-height: 540px; font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre .add { color: var(--ok); } pre .del { color: var(--attn); } pre .hunk { color: var(--muted); }
+.finding { border-top: 1px solid var(--rule); padding: 8px 0; }
+.finding .where { font: 12px/1.4 var(--mono); color: var(--muted); }
+.finding.major .where { color: var(--attn); font-weight: 600; }
+.verdict { font-weight: 700; }
+
+/* peran */
+.rolehead { max-width: 62ch; display: grid; gap: 8px; }
+.rolehead h1 { font: 600 30px/1.2 var(--serif); }
+.settings { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: end; padding-bottom: 18px; border-bottom: 1px solid var(--rule-strong); }
+.office { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(255px, 1fr); align-items: start; gap: var(--gap); margin-top: 18px; }
+.floor { background: var(--panel); border: 1px solid var(--rule-strong); padding: 14px clamp(8px, 2vw, 24px) 20px; min-width: 0; }
+.office-zone + .office-zone { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.office-zone h2 { font: 600 16px/1.3 var(--serif); margin: 0 0 9px; }
+.desks { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 125px), 1fr)); gap: 7px; }
+.desk-button { width: 100%; min-height: 112px; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 5px 4px 8px; border: 1px solid transparent; border-radius: var(--r); background: transparent; }
+.desk-button:hover { background: var(--paper); border-color: var(--rule); }
+.desk-button[aria-pressed="true"] { background: var(--mark); border-color: var(--rule-strong); }
+.desk-name { font: 600 15px/1.2 var(--serif); overflow-wrap: anywhere; max-width: 100%; }
+.desk-model { font: 11px/1.35 var(--mono); color: var(--muted); overflow-wrap: anywhere; max-width: 100%; }
+.desk-scene { position: relative; display: block; width: 94px; height: 67px; }
+.desk-scene > span, .desk-scene > span::before, .desk-scene > span::after { position: absolute; display: block; }
+.seat { left: 23px; top: 22px; width: 32px; height: 26px; border: 1px solid var(--rule-strong); border-radius: 12px 12px 4px 4px; background: var(--rule); }
+.person-head { left: 29px; top: 8px; width: 18px; height: 20px; border: 1px solid var(--ink); border-top: 5px solid var(--ink); border-radius: 9px 9px 7px 7px; background: var(--paper); }
+.person-head::after { content: ""; width: 2px; height: 2px; background: var(--ink); top: 5px; left: 9px; border-radius: 50%; }
+.person-body { left: 26px; top: 27px; width: 25px; height: 23px; border: 1px solid var(--rule-strong); border-radius: 9px 9px 0 0; background: var(--mark); }
+.with-notes .person-body { background: var(--rule-strong); }
+.screen { width: 23px; height: 17px; left: 53px; top: 24px; border: 2px solid var(--ink); border-radius: 2px; background: var(--panel); }
+.screen::before { content: ""; left: 8px; top: 15px; height: 5px; border-left: 1px solid var(--ink); }
+.screen::after { content: ""; inset: 4px 4px 5px; border-block: 1px solid var(--rule-strong); }
+.desk-web .screen { left: 50px; top: 21px; width: 31px; height: 20px; }
+.desk-web .screen::before { left: 12px; top: 18px; }
+.desk-web .screen::after { inset: 4px 2px 3px; border-bottom: 0; border-left: 5px solid var(--rule); }
+.desk-backend .screen { left: 55px; top: 16px; width: 22px; height: 28px; background: var(--mark); }
+.desk-backend .screen::before { inset: 7px 2px 7px; height: auto; border-left: 0; border-block: 1px solid var(--rule-strong); }
+.desk-backend .screen::after { inset: auto 3px 3px auto; width: 4px; height: 2px; border: 0; background: var(--ink); }
+.desk-mobile .screen { left: 57px; top: 16px; width: 15px; height: 28px; border-radius: 4px; }
+.desk-mobile .screen::before { inset: 1px 3px auto; height: 1px; border: 0; background: var(--ink); }
+.desk-mobile .screen::after { inset: 6px 1px 4px; border-color: var(--rule-strong); }
+.desk-top { inset: 44px 6px auto; height: 5px; border: 1px solid var(--rule-strong); background: var(--rule); }
+.desk-top::before, .desk-top::after { content: ""; top: 4px; height: 13px; border-left: 2px solid var(--rule-strong); }
+.desk-top::before { left: 4px; } .desk-top::after { right: 4px; }
+.desk-notes { left: 13px; top: 37px; width: 12px; height: 7px; transform: skewX(-16deg); border: 1px solid var(--rule-strong); background: var(--paper); }
+.run-floor { position: relative; isolation: isolate; container-type: inline-size; padding: 20px 16px 16px 12px; border: 2px solid var(--rule-strong); background: var(--paper); }
+.floor-rooms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.office-room { min-width: 0; position: relative; padding: 10px 20px 12px 10px; border: 2px solid var(--rule-strong); background: var(--panel); }
+.office-room::after { content: ""; position: absolute; right: -2px; top: 14px; height: 18px; border-right: 2px solid var(--paper); }
+.room-heading { position: relative; z-index: 2; justify-self: start; font: 600 16px/1.2 var(--serif); margin-bottom: 12px; }
+.office-room .desks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); gap: 14px 8px; }
+.office-room .desks > li { min-width: 0; }
+.office-room .room-body { display: grid; align-content: start; }
+.room-brief { background: color-mix(in srgb, var(--mark) 58%, var(--panel)); }
+.room-brief .room-body { grid-template-columns: minmax(0, 1fr) minmax(40px, .44fr); align-items: center; gap: 8px; }
+.meeting-table { position: relative; justify-self: center; width: min(100%, 62px); height: 80px; border: 2px solid var(--rule-strong); border-radius: 50%; background: var(--paper); }
+.meeting-table::before, .meeting-table::after { content: ""; position: absolute; left: calc(50% - 9px); width: 16px; height: 7px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--rule); }
+.meeting-table::before { top: -9px; } .meeting-table::after { bottom: -9px; }
+.room-studio .desk-scene { transform: scaleX(-1); }
+.room-build { background: color-mix(in srgb, var(--mark) 28%, var(--panel)); }
+.room-build .desks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
+.room-build .desk-top { height: 7px; background: var(--mark); }
+.room-check .desks { gap: 10px 7px; }
+.run-floor .desk-button { position: relative; z-index: 2; height: 100%; background: var(--panel); border-color: var(--rule); min-height: 112px; }
+.run-floor .room-check .desk-button { min-height: 100px; }
+.run-floor .desk-scene { max-width: 100%; transform-origin: center; }
+.run-floor .desk-button:hover, .run-floor .desk-button[aria-pressed="true"] { background: var(--mark); border-color: var(--rule-strong); }
+.run-floor .desk-button[data-activity="working"] { border-color: var(--ink); }
+.run-floor .desk-button[data-activity="working"] .screen::after { animation: desk-work .8s ease-in-out 3; background: var(--mark); }
+.run-floor .desk-button[data-activity="working"] .desk-status { color: var(--ink); font-weight: 600; }
+.run-floor .desk-button[data-activity="waiting"] .desk-status { color: var(--attn); }
+.run-floor .desk-button[data-activity="outside"] { border-style: dashed; }
+.run-floor .desk-status { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.run-wires { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.run-wires path { fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.run-wires .desk-network { opacity: .48; }
+.run-wires .desk-near { stroke-width: 2.4; }
+.run-wires .desk-port { fill: var(--ink); }
+.run-wires .desk-wave { stroke-width: 2.15; }
+.run-wires .desk-packet { stroke: var(--attn); stroke-width: 3.1; stroke-dasharray: .16 1; animation: office-send 1.35s linear 3; }
+.run-wires polygon { fill: var(--ink); }
+.room-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-bottom: 8px; color: var(--muted); }
+.room-readout { margin-top: 8px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.room-source { margin-inline-start: 8px; min-height: 44px; }
+@keyframes desk-work { 50% { transform: translateY(-2px); border-color: var(--ink); } }
+@keyframes office-send { from { stroke-dashoffset: .16; } to { stroke-dashoffset: -1; } }
+@container (min-width: 520px) {
+  .floor-rooms { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+}
+@container (min-width: 780px) {
+  .floor-rooms.full { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.1fr); grid-template-areas: "brief build check" "studio build check"; }
+  .floor-rooms.full > .room-brief { grid-area: brief; }
+  .floor-rooms.full > .room-studio { grid-area: studio; }
+  .floor-rooms.full > .room-build { grid-area: build; }
+  .floor-rooms.full > .room-check { grid-area: check; }
+}
+.desk-detail { min-width: 0; padding-top: 10px; border-top: 2px solid var(--ink); }
+.desk-detail h2 { font: 600 22px/1.2 var(--serif); overflow-wrap: anywhere; }
+.desk-detail .what, .desk-detail .focus { margin-top: 6px; }
+.desk-detail .chain { margin-block: 16px; overflow-wrap: anywhere; }
+.desk-detail .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.desk-detail .btn { min-height: 44px; }
+.team-task + .team-task { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 8px; }
+.team-task li + li { margin-top: 6px; }
+.skill-list { max-width: 82ch; margin-top: 18px; }
+.skill-list details { border-top: 1px solid var(--rule); }
+.skill-list details:last-child { border-bottom: 1px solid var(--rule); }
+.skill-list summary { min-height: 44px; padding: 11px 8px; overflow-wrap: anywhere; }
+.skill-list summary:hover, .skill-list details[open] summary { background: var(--mark); }
+.skill-list .skill-desc { display: block; margin: 2px 0 0 16px; }
+.skill-list .skill-preview { margin: 0 0 12px; padding: 12px; background: var(--panel); border: 1px solid var(--rule); overflow-wrap: anywhere; }
+.skill-list pre { margin: 8px 0 0; max-height: 50dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+#skill-search { width: min(100%, 34ch); margin-top: 14px; min-height: 44px; }
+@media (max-width: 860px) { .office { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 440px) { .desks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.chain { display: grid; gap: 3px; font-size: 14px; }
+.chain .row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; }
+.chain .lbl { color: var(--muted); font-size: 12px; padding-top: 2px; }
+.add-role { margin-top: 18px; }
+
+/* form dan dialog */
+dialog { border: 1px solid var(--ink); border-radius: var(--r-lg); background: var(--panel); color: var(--ink); padding: 0; width: min(660px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+dialog::backdrop { background: rgb(20 16 8 / .5); }
+dialog form { padding: 20px 22px 22px; display: grid; gap: 14px; }
+dialog h2 { font: 600 22px/1.2 var(--serif); }
+.field { display: grid; gap: 4px; font-weight: 600; min-width: 0; }
+.field small, small { font-weight: 400; color: var(--muted); font-size: 13px; }
+input, select, textarea { background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 7px 9px; min-height: 36px; min-width: 0; width: 100%; font-weight: 400; }
+textarea { min-height: 84px; resize: vertical; }
+.settings input { width: 92px; }
+fieldset { border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 10px 12px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
+legend { font-weight: 600; padding: 0 6px; }
+.chainrow { display: grid; grid-template-columns: 76px 1fr 1.4fr 1fr auto; gap: 6px; align-items: center; }
+.chainrow .pos { font-size: 12px; color: var(--muted); }
+@media (max-width: 640px) { .chainrow { grid-template-columns: 1fr 1fr; } .chainrow .pos { grid-column: 1 / -1; } }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.check input { width: 18px; min-height: 18px; margin-top: 3px; }
+.error { color: var(--attn); font-weight: 600; min-height: 1.2em; }
+.formfoot { display: flex; justify-content: flex-end; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">tim-ai</span>
+  <nav class="nav" aria-label="Halaman">
+    <button type="button" data-view="runs">Run</button>
+    <button type="button" data-view="roles">Peran &amp; model</button>
+    <button type="button" data-view="skills">Skill</button>
+  </nav>
+  <div class="top-end">
+    <span class="stamp" id="stamp" aria-live="polite"></span>
+    <button type="button" class="link-btn" id="refresh">Segarkan</button>
+    <button type="button" class="link-btn" id="theme" aria-label="Ganti tema terang atau gelap">Tema</button>
+  </div>
+</header>
+
+<main>
+<div class="page" id="view-runs">
+  <div class="runs-layout">
+    <aside class="index" aria-label="Daftar run">
+      <h2>Run</h2>
+      <button type="button" class="btn solid new" id="newrun">Tugas baru</button>
+      <ul class="runlist" id="runlist"><li class="empty">Memuat run…</li></ul>
+    </aside>
+    <div id="detail">
+      <section class="head" aria-labelledby="feature">
+        <h1 id="feature">Memuat…</h1>
+        <details class="req" id="req" hidden><summary>Permintaan lengkap</summary><p id="reqtext"></p></details>
+        <div class="line"><span id="status" class="st"></span><div class="facts" id="facts"></div></div>
+        <div id="live" class="live" aria-live="polite"></div>
+        <div id="need"></div>
+      </section>
+      <section class="relay" aria-labelledby="room-title">
+        <h2 class="sec-title" id="room-title">Ruang tim</h2>
+        <div id="run-office" hidden>
+          <div class="room-caption small"><span>Pilih meja untuk menyorot jalurnya.</span><span>Garis bergelombang mengikuti serah terima.</span></div>
+          <div class="run-floor" id="run-floor">
+            <svg class="run-wires" id="run-wires" aria-hidden="true"></svg>
+            <div class="floor-rooms" id="run-desks" aria-label="Denah kantor tim"></div>
+          </div>
+          <div class="room-readout small" id="run-room-status" aria-live="polite"></div>
+        </div>
+        <details class="phase-outline" id="phase-outline">
+          <summary id="relaytitle">Urutan tahap</summary>
+          <ol class="track" id="steps"></ol>
+        </details>
+      </section>
+      <div class="lower">
+        <section aria-labelledby="ledgertitle">
+          <h2 class="sec-title" id="ledgertitle">Serah terima antar-AI</h2>
+          <ul class="ledger" id="timeline"></ul>
+        </section>
+        <section aria-labelledby="usetitle">
+          <h2 class="sec-title" id="usetitle">Pemakaian run ini</h2>
+          <div id="usage"></div>
+        </section>
+      </div>
+      <section class="work" aria-labelledby="worktitle">
+        <h2 class="sec-title" id="worktitle">Urutan kerja</h2>
+        <ol class="worklist" id="work"></ol>
+      </section>
+      <section class="read" aria-label="Isi berkas">
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <details class="files" id="files"><summary>Prompt dan keluaran mentah tiap agen</summary><div></div></details>
+        <div class="view" id="view"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="view-roles" hidden>
+  <div class="rolehead">
+    <h1>Peran &amp; model</h1>
+    <p class="muted">Pilih meja untuk melihat agen, model, dan cadangan peran itu. Perubahan berlaku pada run berikutnya dan tersimpan di <code>config.toml</code>.</p>
+  </div>
+  <div class="add-role"><button type="button" class="btn solid" id="addrole">Tambah peran</button></div>
+  <div class="office">
+    <div class="floor" id="roles" aria-label="Meja tim"><p class="empty">Memuat peran…</p></div>
+    <section class="desk-detail" id="role-detail" aria-label="Konfigurasi meja" tabindex="-1" hidden></section>
+  </div>
+  <form id="roundsform" class="settings">
+    <label class="field">Putaran kritik rencana <input name="plan_rounds" type="number" min="0" max="3" required><small>0 = tanpa kritik</small></label>
+    <label class="field">Putaran perbaikan dari review <input name="max_rounds" type="number" min="0" max="5" required><small>Lewat ini run berhenti</small></label>
+    <label class="field">Batas konsultasi <input name="max_questions" type="number" min="0" max="5" required><small id="question-limit-help">Per pertanyaan. 0 untuk langsung ke PM.</small></label>
+    <button type="submit" class="btn">Simpan batas</button>
+  </form>
+</div>
+<div class="page" id="view-skills" hidden>
+  <div class="rolehead">
+    <h1>Skill</h1>
+    <p class="muted">PM memilih panduan yang relevan untuk tiap tugas. Lihat pilihan dan alasannya di Papan tim.</p>
+  </div>
+  <label class="field" for="skill-search"><span class="sr">Cari skill</span>
+    <input id="skill-search" type="search" placeholder="Cari skill" autocomplete="off">
+  </label>
+  <div class="skill-list" id="skill-list"><p class="empty">Memuat katalog…</p></div>
+</div>
+</main>
+
+<dialog id="taskdlg" aria-labelledby="tasktitle">
+  <form id="taskform" method="dialog">
+    <h2 id="tasktitle">Tugas baru</h2>
+    <label class="field">Repo
+      <select name="repo" required></select>
+      <input name="repopath" placeholder="/home/kamu/folder-repo" autocomplete="off" hidden>
+      <small>Folder proyek yang mau dikerjakan. Untuk mode Kerjakan, semua perubahan di repo itu harus sudah di-commit.</small>
+    </label>
+    <label class="field">Mode
+      <select name="mode">
+        <option value="run">Kerjakan: rencana, kode, verifikasi, review, audit</option>
+        <option value="plan">Rencana saja</option>
+        <option value="review">Review perubahan yang belum di-commit</option>
+      </select>
+    </label>
+    <label class="field" id="taskfield">Tugas
+      <textarea name="feature" placeholder="Contoh: tambah fungsi kali(a, b) di kalkulator.py beserta tes"></textarea>
+    </label>
+    <label class="field" id="verifyfield">Perintah verifikasi <small>satu per baris, dijalankan program sebelum review</small>
+      <textarea name="verify" placeholder="python3 -m unittest"></textarea>
+      <small id="verifynote"></small>
+    </label>
+    <label class="check" id="autofield"><input type="checkbox" name="auto"> <span><b>Mulai otomatis setelah rencana siap</b><br><span class="muted">Tanpa centang, kamu menyetujui rencana sendiri.</span></span></label>
+    <p class="error" id="taskerror" role="alert"></p>
+    <div class="formfoot">
+      <button type="button" class="btn quiet" id="taskcancel">Batal</button>
+      <button type="submit" class="btn solid" id="taskstart">Mulai run</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg" aria-labelledby="dlgtitle">
+  <form id="roleform" method="dialog">
+    <h2 id="dlgtitle">Peran</h2>
+    <label class="field" id="namefield">Nama peran
+      <input name="rolename" required pattern="[a-z][a-z0-9_]{1,30}" placeholder="keamanan" autocomplete="off">
+      <small>Huruf kecil, angka, garis bawah. Dipakai di perintah, mis. <code>--agent keamanan=claude</code>.</small>
+    </label>
+    <label class="field">Label tampilan <small>opsional</small>
+      <input name="rolelabel" placeholder="Reviewer keamanan" autocomplete="off">
+    </label>
+    <label class="field" id="kindfield">Jenis
+      <select name="rolekind">
+        <option value="product">Product Manager</option>
+        <option value="architect">Arsitek</option>
+        <option value="designer">Desainer</option>
+        <option value="qa">QA</option>
+        <option value="backend">Backend</option>
+        <option value="mobile">Mobile</option>
+        <option value="web">Web</option>
+        <option value="tech_lead">Tech Lead</option>
+        <option value="reviewer">Reviewer tambahan: menilai kode sesudah ditulis</option>
+        <option value="critic">Kritikus rencana: menilai rencana sebelum kode ditulis</option>
+        <option value="auditor">Auditor: pemeriksaan akhir setelah review lolos</option>
+        <option value="security">Pemeriksa keamanan: mencari celah keamanan di kode baru dengan AI</option>
+        <option value="fixer">Perbaikan audit: menulis kode untuk temuan auditor</option>
+      </select>
+      <small id="kindnote"></small>
+    </label>
+    <label class="field" id="focusfield">Fokus <small>opsional</small>
+      <textarea name="rolefocus" placeholder="Tulis apa yang harus dicari peran ini."></textarea>
+    </label>
+    <fieldset>
+      <legend>Urutan agen</legend>
+      <small>Baris pertama agen utama. Sisanya cadangan, dipakai berurutan kalau agen sebelumnya kena limit, timeout, atau belum login. Pilihan model diambil dari CLI agen itu.</small>
+      <div id="chainrows" style="display:grid;gap:8px"></div>
+      <div><button type="button" class="btn quiet" id="addrow">Tambah cadangan</button></div>
+      <div class="muted small" id="catalognote"></div>
+    </fieldset>
+    <label class="field">Batas waktu per panggilan (detik)
+      <input name="roletimeout" type="number" min="5" max="7200" step="1" required>
+    </label>
+    <p class="error" id="formerror" role="alert"></p>
+    <div class="formfoot">
+      <button type="button" class="btn quiet" id="cancel">Batal</button>
+      <button type="submit" class="btn solid" id="save">Simpan peran</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const h = (tag, attrs, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v; else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+};
+
+const CORE = ["implementer"];
+const STAGES = { run: ["product", "architecture", "design", "plan", "critique", "approve", "implement", "qa", "verify", "review", "audit", "summary"], plan: ["product", "architecture", "design", "plan", "critique", "summary"], review: ["verify", "review", "summary"], audit: ["verify", "audit", "summary"] };
+const LABEL = { product: "Prioritas", architecture: "Arsitektur", design: "Desain", plan: "Rencana", critique: "Kritik", approve: "Persetujuan", implement: "Kode", qa: "QA", verify: "Verifikasi", review: "Review", audit: "Audit", summary: "Ringkasan" };
+const STAGE_KINDS = { product: ["product"], architecture: ["architect"], design: ["designer"], plan: [], critique: ["critic"], implement: ["implementer", "backend", "mobile", "web"], qa: ["qa"], review: ["tech_lead", "reviewer", "designer"], audit: ["auditor", "security", "fixer"] };
+const OFFICE_SERVICES = { "@verify": "DevOps", "@audit": "Audit otomatis" };
+const TEAM_ACTION = { ask: "bertanya", answer: "menjawab", decide: "memutuskan", escalate: "butuh keputusan", owner: "memberi arahan",
+  brief: "meneruskan brief", assign: "membagikan tugas", validate: "meneruskan hasil cek" };
+const KIND = {
+  product: { label: "Product Manager", what: "Menentukan prioritas, cakupan, dan kriteria selesai." },
+  architect: { label: "Arsitek", what: "Menentukan batas komponen saat beberapa komponen, API, atau database berubah." },
+  designer: { label: "Desainer", what: "Menyusun alur layar dan memeriksa hasil implementasi UI." },
+  qa: { label: "QA", what: "Menulis dan menjalankan tes, lalu melaporkan hasil ke Tech Lead." },
+  backend: { label: "Backend", what: "Mengerjakan kode API dan database di repo backend." },
+  mobile: { label: "Mobile", what: "Mengerjakan fitur Flutter di repo mobile." },
+  web: { label: "Web", what: "Mengerjakan fitur web di repo web." },
+  tech_lead: { label: "Tech Lead", what: "Memeriksa hasil semua peran dan menentukan siapa yang memperbaiki temuan." },
+  implementer: { label: "Implementer", verb: "menulis kode", what: "Menulis kode sesuai rencana. Kalau bertemu pilihan yang tidak diatur rencana, ia bertanya ke PM atau rekan." },
+  reviewer: { label: "Reviewer", verb: "memeriksa perubahan", what: "Menilai diff dan hasil verifikasi. Reviewer tambahan jalan bersamaan dan temuannya digabung. Baca-saja." },
+  critic: { label: "Kritikus rencana", verb: "mengkritik rencana", what: "Membaca draf rencana sebelum kode ditulis. Kalau ada masalah serius, PM menulis rencana final. Baca-saja." },
+  auditor: { label: "Auditor", verb: "mengaudit hasil akhir", what: "Setelah cek otomatis (universal dan per stack) jalan, memetakan kriteria selesai ke bukti dan menafsirkan cek yang gagal atau perlu dilihat. Dipanggil hanya kalau perlu (atau selalu, sesuai audit_llm). Baca-saja." },
+  security: { label: "Pemeriksa keamanan", verb: "memeriksa keamanan perubahan", what: "Mencari kelemahan keamanan di kode baru (hak akses, injeksi, data sensitif, upload, konfigurasi) dengan panduan skill security-audit. Berjalan hanya kalau perubahan menyentuh area sensitif (atau security_ai = always). Temuan blocker dikembalikan ke kamu. Baca-saja." },
+  fixer: { label: "Perbaikan audit", verb: "memperbaiki temuan audit", what: "Satu-satunya yang boleh menulis sesudah audit. Hanya mengubah temuan auditor, lalu verifikasi diulang tanpa review ulang." },
+};
+const STATUS = {
+  running: "berjalan", done: "selesai", waiting_manual: "menunggu pekerjaan manual", waiting_approval: "menunggu persetujuanmu",
+  waiting_decision: "menunggu keputusanmu", needs_attention: "perlu dicek", blocked: "terblokir", error: "galat",
+  aborted: "dihentikan", cancelled: "dibatalkan", refused: "ditolak",
+};
+const WAITING = ["waiting_manual", "waiting_approval", "waiting_decision"];
+const TABS = [
+  ["plan.json", "Rencana"], ["product.json", "Prioritas"], ["arsitektur.json", "Arsitektur"], ["desain.json", "Desain"],
+  ["contract.json", "Kontrak API"], ["contract-check.json", "Cek API"], ["database.log", "Cek database"],
+  ["critique.json", "Kritik"], ["implement.json", "Kode"], ["qa.json", "QA"], ["verify.log", "Verifikasi"],
+  ["team.json", "Papan tim"], ["pm-report.md", "Laporan PM"], ["design-review.json", "Review desain"], ["review.json", "Review"], ["audit.json", "Audit"], ["audit-fix.json", "Perbaikan audit"],
+  ["decisions.md", "Keputusan"], ["diff.patch", "Diff"], ["context.md", "Konteks"], ["summary.md", "Ringkasan"], ["_state", "State"],
+];
+let current = null, tab = "plan.json", data = null, fileView = null, view = "runs", roleData = null;
+
+const kindOf = (s, role) => (CORE.includes(role) ? role : ((s.roles || {})[role] || {}).kind || "reviewer");
+const roleName = (r, info) => (info && info.label) || (KIND[r] && KIND[r].label) || r;
+function tone(status) {
+  if (status === "done") return "ok";
+  if (status === "running") return "run";
+  if (status === "cancelled" || !status || status === "?") return "off";
+  return "attn";
+}
+const statusWord = (s) => h("span", { class: "st " + tone(s) }, STATUS[s] || s || "?");
+const parseTs = (ts) => Date.parse((ts || "").replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
+function elapsed(ts) {
+  const sec = Math.max(0, Math.round((Date.now() - parseTs(ts)) / 1000));
+  return Number.isNaN(sec) ? "" : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+const clock = (ts) => h("span", { class: "clock", "data-since": ts }, elapsed(ts));
+setInterval(() => { for (const el of document.querySelectorAll("[data-since]")) el.textContent = elapsed(el.dataset.since); }, 1000);
+const hhmm = (ts) => (ts || "").slice(11, 16);
+function whenOf(id) {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(id || "");
+  if (!m) return "";
+  return new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " " + m[4] + ":" + m[5];
+}
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = (r.headers.get("Content-Type") || "").includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((body && body.error) || r.status);
+  return body;
+}
+const postJson = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+// ---------- Tema ----------
+function applyTheme(t) {
+  if (t) document.documentElement.setAttribute("data-theme", t); else document.documentElement.removeAttribute("data-theme");
+}
+try { applyTheme(localStorage.getItem("tim-ai-theme")); } catch (e) { /* tanpa penyimpanan, ikut sistem */ }
+$("theme").addEventListener("click", () => {
+  const dark = document.documentElement.getAttribute("data-theme") === "dark" || (!document.documentElement.hasAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+  const next = dark ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem("tim-ai-theme", next); } catch (e) { /* abaikan */ }
+});
+
+// ---------- Run ----------
+async function refreshRuns() {
+  const runs = await api("/api/runs");
+  const want = (location.hash.startsWith("#run=") && location.hash.slice(5)) || current;
+  if (!runs.length) {
+    $("runlist").replaceChildren(h("li", { class: "empty" }, "Belum ada run. Tekan Tugas baru, pilih repo, lalu tulis apa yang mau dikerjakan."));
+    return null;
+  }
+  current = runs.some((r) => r.id === want) ? want : runs[0].id;
+  const sig = current + runs.map((r) => r.id + r.status).join("|");
+  if (sig === $("runlist").dataset.sig) return current;
+  $("runlist").dataset.sig = sig;
+  $("runlist").replaceChildren(...runs.map((r) => h("li", {},
+    h("button", { type: "button", "aria-current": r.id === current ? "true" : null, title: r.feature, onclick: () => selectRun(r.id) },
+      h("span", { class: "t" }, shortTitle(r.feature, 70) || r.id),
+      h("span", { class: "m" }, statusWord(r.status), h("span", {}, whenOf(r.id)), r.mode !== "run" ? h("span", {}, r.mode) : null)))));
+  return current;
+}
+
+function selectRun(id) {
+  current = id; fileView = null; tab = "review.json"; data = null;
+  history.replaceState(null, "", "#run=" + id);
+  tick();
+}
+
+function shortTitle(text, max) {
+  const first = (text || "").trim().split(/\n/)[0].split(/[.!?]\s/)[0].trim();
+  if (first.length <= max) return first;
+  const cut = first.slice(0, max);
+  return cut.slice(0, Math.max(cut.lastIndexOf(" "), max / 2)) + "…";
+}
+
+function renderHead(s) {
+  const full = (s.feature || "").trim(), title = shortTitle(full, 80);
+  $("feature").textContent = title || "-";
+  $("req").hidden = full === title;
+  $("reqtext").textContent = full;
+  $("status").replaceWith(Object.assign(statusWord(s.status), { id: "status" }));
+  const fact = (k, v) => h("span", {}, k + " ", h("b", {}, v));
+  $("facts").replaceChildren(...[
+    fact("mode", s.mode), fact("repo", (s.repo || "").split("/").pop()), fact("ronde revisi", s.round),
+    s.auto ? fact("persetujuan", "otomatis") : null,
+    s.reviewer_same_as_implementer ? h("span", {}, "reviewer sama dengan implementer") : null,
+  ].filter(Boolean));
+  $("facts").title = s.repo || "";
+}
+
+// Dashboard menggambar ulang kotak ini tiap 1,5 detik; draf jawaban dan fokus harus ikut dipindahkan.
+let noteDraft = { run: null, value: "" };
+
+function renderNeed(s, busy) {
+  const box = $("need");
+  const prev = $("note");
+  const hadFocus = !!prev && document.activeElement === prev;
+  const caret = hadFocus ? [prev.selectionStart, prev.selectionEnd] : null;
+  if (prev) noteDraft = { run: current, value: prev.value };
+  box.replaceChildren();
+  const waiting = WAITING.includes(s.status);
+  const failed = !waiting && !["running", "done", "cancelled"].includes(s.status) && s.error;
+  const stale = s.status === "running" && !busy && s.stage !== "done";
+  if (!waiting && !failed && !stale) return;
+  const canAct = !busy && s.stage !== "done";
+  const msg = s.status === "waiting_approval" ? "Baca rencananya di bagian Isi di bawah, lalu setujui atau batalkan." : stale ? "Prosesnya berhenti tanpa catatan (terminal ditutup atau komputer tidur). Lanjutkan untuk meneruskan dari tahap ini." : s.error || "";
+  const title = stale ? "Proses berhenti di tengah jalan" : { waiting_approval: "Rencana menunggu persetujuanmu",
+    waiting_decision: s.team_pm ? "PM perlu masukanmu" : "Implementer butuh jawabanmu", waiting_manual: "Ada pekerjaan manual untukmu" }[s.status] || "Run berhenti";
+  const noteInput = s.status === "waiting_decision" ? h("textarea", { id: "note", placeholder: "Opsional. Mis. pakai nama fungsi B. Dikirim sebagai catatan wajib diikuti." }) : null;
+  if (noteInput && noteDraft.run === current) noteInput.value = noteDraft.value;
+  const note = noteInput ? h("label", {}, s.team_pm ? "Jawaban atau arahan untuk PM" : "Jawaban atau arahan untuk implementer", noteInput) : null;
+  const act = (label, action, cls) => h("button", { type: "button", class: "btn " + cls, onclick: (e) => runAction(action, e.currentTarget) }, label);
+  box.append(h("section", { class: "need", "aria-labelledby": "needtitle" },
+    h("h2", { id: "needtitle" }, title),
+    h("p", {}, msg), canAct ? note : null,
+    canAct ? h("div", { class: "acts" },
+      s.status === "waiting_approval" ? act("Setujui rencana", "approve", "attn") : act(note ? "Lanjutkan dengan jawaban ini" : "Lanjutkan run", "resume", "attn"),
+      act("Batalkan run", "cancel", "danger")) : null));
+  if (hadFocus && noteInput && canAct) {
+    noteInput.focus();
+    if (caret) noteInput.setSelectionRange(caret[0], caret[1]);
+  }
+}
+
+async function runAction(action, el) {
+  if (action === "cancel" && !confirm("Batalkan run ini? Perubahan kode yang sudah ditulis tetap ada di repo.")) return;
+  el.disabled = true;
+  const noteEl = $("note");
+  try {
+    await postJson(`/api/run/${current}/${action}`, action === "resume" && noteEl && noteEl.value.trim() ? { note: noteEl.value.trim() } : {});
+    noteDraft = { run: null, value: "" };
+    $("stamp").textContent = { approve: "rencana disetujui", resume: "run dilanjutkan", cancel: "run dibatalkan" }[action];
+    setTimeout(tick, 600);
+  } catch (err) {
+    el.disabled = false;
+    $("stamp").textContent = "gagal: " + err.message;
+    alert("Gagal: " + err.message);
+  }
+}
+
+let repoList = [];
+async function openTask() {
+  const f = $("taskform").elements;
+  $("taskform").reset();
+  $("taskerror").textContent = "";
+  delete f.verify.dataset.touched;
+  const [repos, settings] = await Promise.allSettled([api("/api/repos"), api("/api/roles")]);
+  repoList = repos.status === "fulfilled" ? repos.value : [];
+  f.auto.checked = settings.status === "fulfilled" && settings.value.pm_coordination;
+  const last = data && data.state && data.state.repo;
+  f.repo.replaceChildren(...repoList.map((r) => h("option", { value: r.path, selected: r.path === last }, `${r.name} · ${r.path}`)), h("option", { value: "" }, "Folder lain…"));
+  syncTask();
+  $("taskdlg").showModal();
+}
+
+function syncTask() {
+  const f = $("taskform").elements;
+  const other = f.repo.value === "";
+  f.repopath.hidden = !other;
+  f.repopath.required = other;
+  const mode = f.mode.value;
+  $("taskfield").hidden = mode === "review";
+  f.feature.required = mode !== "review";
+  $("verifyfield").hidden = mode === "plan";
+  $("autofield").hidden = mode !== "run";
+  const repo = repoList.find((r) => r.path === f.repo.value);
+  if (repo && !f.verify.dataset.touched) f.verify.value = repo.verify.join("\n");
+  $("verifynote").textContent = f.verify.value.trim() ? "" : "Belum ada perintah verifikasi. Tanpa ini, reviewer tidak tahu apakah kode lulus tes.";
+}
+
+async function submitTask(ev) {
+  ev.preventDefault();
+  if (!$("taskform").reportValidity()) return;
+  const f = $("taskform").elements;
+  const mode = f.mode.value;
+  $("taskstart").disabled = true;
+  $("taskerror").textContent = "Memulai…";
+  try {
+    const res = await postJson("/api/runs", { repo: f.repo.value || f.repopath.value.trim(), mode, feature: mode === "review" ? "" : f.feature.value,
+      verify: mode === "plan" ? [] : f.verify.value.split("\n"), auto: mode === "run" && f.auto.checked });
+    $("taskdlg").close();
+    if (view !== "runs") show("runs");
+    selectRun(res.id);
+  } catch (err) {
+    $("taskerror").textContent = "Belum mulai: " + err.message;
+  } finally {
+    $("taskstart").disabled = false;
+  }
+}
+
+function roleState(role, evs, s) {
+  let last = null, model = null, seconds = 0;
+  for (const e of evs) {
+    if (e.role !== role) continue;
+    if (["agent_start", "result", "agent_fail", "pause"].includes(e.kind)) last = e;
+    if (e.kind === "agent_start") model = e.model || null;
+    if (e.kind === "result" && e.seconds) seconds += e.seconds;
+  }
+  if (!last) return { state: "idle" };
+  if (last.kind === "agent_start") return s.status === "running" ? { state: "running", agent: last.agent, model, since: last.ts } : { state: "stopped", agent: last.agent, model };
+  if (last.kind === "result") return { state: "done", agent: last.agent, model: last.agent === "manual" ? null : model, seconds: Math.round(seconds) };
+  if (last.kind === "agent_fail") return { state: "fail", agent: last.agent, why: last.why };
+  return { state: "wait", agent: "manual" };
+}
+
+const who = (t) => `${t.agent}${t.model ? " · " + t.model : ""}`;
+const WHY = { limit: "kuota habis", auth: "belum login", timeout: "waktu habis", missing: "CLI tidak ada", denied: "perintah ditolak", error: "galat" };
+
+// Susun langkah kerja berurutan dari event bernomor (step, agent_start, retry, agent_fail, result, verify_*).
+function buildWork(evs) {
+  const list = [], by = {};
+  for (const e of evs) {
+    if (e.kind === "step") { by[e.n] = { n: e.n, title: e.title, role: e.role, back: e.back, parallel: e.parallel, ts: e.ts, tries: [], cmds: [], done: false, summary: "", verdict: null, file: null, seconds: 0 }; list.push(by[e.n]); continue; }
+    const st = by[e.n];
+    if (!st) continue;
+    if (e.kind === "agent_start") st.tries.push({ agent: e.agent, model: e.model, ts: e.ts, state: "run", dirs: e.dirs });
+    const t = st.tries[st.tries.length - 1];
+    if (e.kind === "retry" && t) t.note = "diulang: " + (e.reason || "").slice(0, 160);
+    if (e.kind === "agent_fail" && t) { t.state = "fail"; t.why = e.why; t.note = (e.detail || "").slice(0, 160); }
+    if (e.kind === "result") {
+      if (!t || t.agent !== e.agent) st.tries.push({ agent: e.agent, model: e.model, ts: e.ts, state: "ok" });
+      else t.state = "ok";
+      st.done = true; st.summary = e.summary || ""; st.verdict = e.verdict || null; st.file = e.file; st.seconds = Math.round(e.seconds || 0);
+    }
+    if (e.kind === "verify_start") st.cmds.push({ cmd: e.cmd, code: null, ts: e.ts });
+    if (e.kind === "verify_end") { const c = st.cmds.find((x) => x.cmd === e.cmd && x.code === null); if (c) c.code = e.code; }
+  }
+  return list;
+}
+
+const inCurrentWork = (st, last) => st === last || Boolean(last?.parallel && st.parallel === last.parallel);
+
+function workState(st, isLast, running) {
+  if (st.cmds.length) return st.cmds.every((c) => c.code !== null) ? (st.cmds.some((c) => c.code) ? "selesai, ada yang gagal" : "selesai, lulus") : (running && isLast ? "berjalan" : "berhenti");
+  if (st.done) return "selesai";
+  const t = st.tries[st.tries.length - 1];
+  if (!t) return running && isLast ? "menyiapkan" : "berhenti";
+  return t.state === "run" ? (running && isLast ? "berjalan" : "berhenti") : "gagal, mencoba agen berikutnya";
+}
+
+function renderLive(s, evs) {
+  const box = $("live");
+  box.replaceChildren();
+  if (s.status !== "running") return;
+  if (s.stage === "approve") return box.append(h("span", {}, s.auto || s.approved ? "Meneruskan rencana ke pengerjaan."
+    : "Menunggu persetujuanmu di terminal tempat tim-ai run dijalankan (y atau n). Rencananya ada di bagian Isi."));
+  const jobs = buildWork(evs);
+  const st = jobs.at(-1);
+  if (!st) return box.append(h("b", {}, "Orkestrator"), h("span", {}, "menyiapkan langkah pertama"));
+  const simultaneous = jobs.filter(j => inCurrentWork(j, st) && !j.done && j.tries.at(-1)?.state === "run");
+  if (simultaneous.length > 1) return box.append(
+    h("b", {}, "Sedang bekerja paralel"),
+    h("span", {}, simultaneous.map(j => roleName(j.role, s.roles?.[j.role])).join(" · ")));
+  const t = st.tries[st.tries.length - 1], c = st.cmds.find((x) => x.code === null);
+  box.append(h("b", {}, `Langkah ${st.n}`), h("span", {}, st.title),
+    c ? h("span", {}, "· menjalankan ", h("code", {}, c.cmd)) : t && t.state === "run" ? h("span", {}, "· " + who(t) + " sedang bekerja") : h("span", {}, "· " + workState(st, true, true)),
+    clock((c || t || st).ts));
+}
+
+function renderWork(s, evs) {
+  const list = buildWork(evs), running = s.status === "running";
+  const sig = JSON.stringify([list.map((st) => [st.n, st.parallel, st.done, st.tries, st.cmds, st.summary]), s.status]);
+  if (sig === $("work").dataset.sig) return;
+  $("work").dataset.sig = sig;
+  $("work").replaceChildren(...(list.length ? list.map((st) => {
+    const last = inCurrentWork(st, list.at(-1)), state = workState(st, last, running), cur = last && running && !st.done;
+    return h("li", { class: cur ? "cur" : "" }, h("span", { class: "no" }, String(st.n).padStart(2, "0")),
+      h("div", {},
+        h("div", { class: "ttl" }, h("b", {}, st.title), st.back ? h("span", { class: "back", title: "Langkah ini kembali ke tahap sebelumnya karena ada temuan" }, "↩ kembali") : null,
+          h("span", { class: "muted small" }, state + (st.seconds ? ` · ${st.seconds} dtk` : "") + " · " + hhmm(st.ts))),
+        ...st.tries.map((t) => h("div", { class: "try" + (t.state === "run" && cur ? " cur" : "") },
+          `${t.agent === "manual" ? "manual (kamu)" : who(t)} → `,
+          t.state === "ok" ? "hasil diterima" : t.state === "fail" ? h("span", { class: "bad" }, "gagal: " + (WHY[t.why] || t.why)) : cur ? "sedang bekerja" : "berhenti",
+          t.dirs ? ` · boleh baca: ${t.dirs.join(", ")}` : "", t.note && t.state !== "ok" ? ` (${t.note})` : "")),
+        ...st.cmds.map((c) => h("div", { class: "try" }, h("code", {}, c.cmd), " → ", c.code === null ? "berjalan" : c.code === 0 ? "lulus" : h("span", { class: "bad" }, "exit " + c.code))),
+        st.summary ? h("div", { class: "sum" }, (st.verdict ? st.verdict + ": " : "") + st.summary) : null,
+        st.file ? h("button", { type: "button", class: "link", onclick: () => openFile(st.file) }, st.file) : null));
+  }) : [h("li", { class: "empty" }, "Belum ada langkah. Langkah pertama muncul begitu run dimulai.")]));
+}
+
+function legacyRelay(s, evs) {
+  const roles = s.roles || {};
+  const has = (k) => Object.keys(roles).some((r) => kindOf(s, r) === k);
+  const conditional = { product: "product", architecture: "architect", design: "designer", critique: "critic", qa: "qa" };
+  const order = (STAGES[s.mode] || STAGES.run).filter((st) => !conditional[st] || has(conditional[st]));
+  const at = s.stage === "done" ? order.length : order.indexOf(s.stage);
+  return order.map((st, i) => {
+    const cls = i < at ? "done" : i === at ? "cur" : "todo";
+    const state = i < at ? "selesai" : i === at ? (s.status === "running" ? "berjalan" : "berhenti di sini") : "menunggu";
+    const who = Object.keys(roles).filter((r) => (STAGE_KINDS[st] || []).includes(kindOf(s, r))).map((r) => [r, roleState(r, evs, s)]).filter(([, x]) => x.state !== "idle");
+    return { name: LABEL[st], cls, state, who,
+      note: !who.length && ["verify", "approve", "summary"].includes(st) && i <= at ? "orkestrator" : "",
+      live: cls === "cur" && s.status === "running" };
+  });
+}
+
+function teamRelay(s, evs, artifacts) {
+  const approval = !s.auto || s.status === "waiting_approval";
+  const phases = [
+    { name: "Rencana & kritik", stages: ["product", "architecture", "design", "plan", "critique", ...(approval ? [] : ["approve"])], file: "plan.json" },
+    ...(approval ? [{ name: "Persetujuanmu", stages: ["approve"] }] : []),
+    { name: "Koordinasi & kode", stages: ["implement"], file: "team.json", link: "Papan tim" },
+    { name: "QA & verifikasi", stages: ["qa", "verify"], file: "verify.log" },
+    { name: "Review & audit", stages: ["review", "audit"], file: "review.json" },
+    { name: "Laporan PM", stages: ["summary"], file: "pm-report.md", link: "Buka laporan" },
+  ];
+  const byStage = new Map(phases.flatMap(ph => ph.stages.map(st => [st, ph])));
+  const scoped = new Map(phases.map(ph => [ph, []]));
+  const steps = new Map();
+  let stage = "product", round = 0;
+  for (const e of evs) {
+    if (e.kind === "stage") { stage = e.stage; round = e.round ?? round; }
+    if (e.kind === "step") {
+      stage = e.stage || stage;
+      round = e.round ?? round;
+      steps.set(e.n, { stage, round });
+    }
+    const stamp = steps.get(e.n) || { stage, round };
+    const phase = byStage.get(stamp.stage);
+    if (phase && (phase === phases[0] || stamp.round === (s.round || 0))) scoped.get(phase).push(e);
+  }
+  let board;
+  try { board = JSON.parse(artifacts["team.json"] || "null"); } catch (e) { board = null; }
+  const tasks = Object.values(board?.rounds?.[s.round || 0]?.tasks || {});
+  const done = s.stage === "done";
+  const cancelled = s.status === "cancelled";
+  const at = done && !cancelled ? phases.length : phases.indexOf(byStage.get(done ? stage : s.stage));
+  return phases.map((phase, i) => {
+    const events = scoped.get(phase);
+    const entered = events.length > 0 || Boolean(artifacts[phase.file]);
+    const cls = i === at ? "cur" : i < at && (!done || entered) ? "done" : "todo";
+    const live = cls === "cur" && s.status === "running";
+    const state = cls === "cur" ? (live ? "berjalan" : STATUS[s.status] || "berhenti")
+      : cls === "done" ? "selesai" : done ? "dilewati" : "menunggu";
+    const who = [...new Set(events.map(e => e.role).filter(role => role && role in (s.roles || {})))]
+      .map(role => [role, roleState(role, events, s)]).filter(([, status]) => status.state !== "idle");
+    let note = "";
+    if (phase.file === "team.json" && tasks.length) {
+      const waiting = tasks.filter(t => t.status === "waiting").length;
+      const threaded = tasks.find(t => t.thread?.to);
+      note = `${tasks.filter(t => t.status === "done").length}/${tasks.length} tugas selesai`;
+      if (waiting) note += ` · ${waiting} menunggu keputusan`;
+      if (threaded) {
+        const last = threaded.messages?.at(-1);
+        const name = role => roleName(role, s.roles?.[role]);
+        note += last ? ` · ${name(last.from)} → ${name(last.to)}` : ` · konsultasi ${name(threaded.thread.to)}`;
+      }
+    } else if (phase.file === "verify.log" && cls === "done" && artifacts["verify.log"]) {
+      note = s.verify_failed ? `${s.verify_failed} cek gagal` : "Lihat hasil cek di Verifikasi";
+    } else if (phase.file === "review.json" && done && artifacts["review.json"] && !artifacts["audit.json"]) {
+      note = "Audit dilewati";
+    }
+    return { name: phase.name, cls, state, live, who, note,
+      link: phase.link && artifacts[phase.file] ? [phase.file, phase.link] : null };
+  });
+}
+
+function renderSteps(s, evs, artifacts) {
+  const team = Boolean(s.team_pm && s.mode === "run");
+  const roles = s.roles || {};
+  const rows = team ? teamRelay(s, evs, artifacts) : legacyRelay(s, evs);
+  const box = $("steps");
+  $("relaytitle").textContent = team ? "Alur tim" : "Estafet";
+  box.classList.toggle("team-track", team);
+  // Gambar ulang hanya kalau isinya berubah, supaya animasi gelombang tidak mulai dari awal tiap ada event.
+  const sig = JSON.stringify([s.id, rows]);
+  if (sig === box.dataset.sig) return;
+  box.dataset.sig = sig;
+  box.replaceChildren(...rows.map(({ name, cls, state, who, live, note, link }) => {
+    return h("li", { class: cls + (live ? " live-on" : ""), "aria-current": cls === "cur" ? "step" : null },
+      h("span", { class: "name" }, name),
+      h("span", { class: "state" }, state),
+      note ? h("span", { class: "who" }, h("span", { class: "sub" }, note)) : null,
+      ...who.map(([r, x]) => h("span", { class: "who" }, roleName(r, roles[r]),
+        h("span", { class: "sub" }, x.state === "running" ? [`${x.agent}${x.model ? " " + x.model : ""} `, clock(x.since)]
+          : x.state === "done" ? `${x.agent}${x.model ? " " + x.model : ""}${x.seconds ? ", " + x.seconds + " dtk" : ""}`
+          : x.state === "fail" ? `${x.agent} gagal (${x.why})` : x.state === "wait" ? "menunggu manual" : `${x.agent} berhenti`))),
+      link ? h("button", { type: "button", class: "link-btn phase-link", onclick: () => {
+        selectArtifact(link[0]); $("view").scrollIntoView({ block: "nearest" });
+      } }, link[1]) : null);
+  }));
+}
+
+const OFFICE_SPECIALISTS = ["backend", "mobile", "web"];
+const WRITING_DESKS = ["implementer", ...OFFICE_SPECIALISTS];
+const OFFICE_ROOMS = [
+  { id: "brief", label: "Ruang rapat", kinds: ["product"] },
+  { id: "studio", label: "Studio rencana", kinds: ["architect", "designer", "critic"] },
+  { id: "build", label: "Bengkel kode", kinds: [...WRITING_DESKS, "fixer"] },
+  { id: "check", label: "Lab validasi", kinds: ["qa", "@verify", "tech_lead", "reviewer", "auditor", "@audit", "security"] },
+];
+const ROOM_OF = new Map(OFFICE_ROOMS.flatMap(room => room.kinds.map(kind => [kind, room.id])));
+const OFFICE_ROUTES = [
+  ["architect", "designer", ...WRITING_DESKS],
+  ["designer", "web", "mobile", "implementer", "tech_lead", "reviewer"],
+  ["backend", "web", "mobile", "qa", "auditor", "security", "@audit"],
+  ["web", "qa"], ["mobile", "qa"], ["implementer", "qa"],
+  ["product", "critic"], ["qa", "@verify"], ["@verify", "tech_lead", "reviewer"],
+  ["tech_lead", "@audit"], ["reviewer", "@audit"], ["@audit", "auditor", "security", "fixer"],
+];
+const DESK_STATES = { idle: "Belum dipanggil", working: "Sedang bekerja", done: "Hasil tersedia", waiting: "Menunggu", stopped: "Berhenti", fail: "Gagal", outside: "Di luar run ini" };
+const runOffice = { id: null, selected: null, model: null, nodes: new Map(), rooms: new Map(), packets: [], timer: null, wireKey: "" };
+const edgeKey = (a, b) => JSON.stringify([a, b].sort());
+function officeName(role, roles) {
+  if (Object.hasOwn(OFFICE_SERVICES, role)) return OFFICE_SERVICES[role];
+  const label = roleName(role, roles?.[role]);
+  return label === "Web" && kindOf({ roles }, role) === "web" ? "Frontend" : label;
+}
+
+function officeModel(s, events, artifacts, busy, available = []) {
+  const roles = s.roles || {};
+  const active = s.status === "running" && busy;
+  const state = active ? s : { ...s, status: "stopped" };
+  const leader = s.team_pm || Object.keys(roles).find(role => kindOf(s, role) === "product");
+  const nodes = Object.keys(roles).sort((a, b) => Number(b === leader) - Number(a === leader)).map(id => {
+    const live = roleState(id, events, state);
+    const status = { running: "working", wait: "waiting" }[live.state] || live.state;
+    return { id, label: officeName(id, roles), kind: kindOf(s, id), leader: id === leader, status,
+      model: live.agent ? who(live) : "" };
+  });
+  const addService = (id, working, file) => nodes.push({ id, label: OFFICE_SERVICES[id], kind: id,
+    status: working ? "working" : artifacts[file] ? "done" : "idle", model: "" });
+  const lastVerify = events.findLast(e => e.kind === "verify_start" || e.kind === "verify_end");
+  if (["run", "review", "audit"].includes(s.mode)) addService("@verify", active &&
+    (s.stage === "verify" || lastVerify?.kind === "verify_start"), "verify.log");
+  if (["run", "audit"].includes(s.mode)) addService("@audit", active && s.stage === "audit" &&
+    (!s.now?.title || s.now.title.startsWith("Audit otomatis")), "audit.json");
+  for (const node of nodes) node.room = ROOM_OF.get(node.kind) || "check";
+
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  const routes = new Map();
+  const addRoute = (from, to) => {
+    if (from !== to) routes.set(edgeKey(from, to), [from, to]);
+  };
+  for (const [i, a] of nodes.entries()) {
+    for (const b of nodes.slice(i + 1)) {
+      if (a.leader || b.leader || OFFICE_ROUTES.some(([kind, ...peers]) =>
+        (a.kind === kind && peers.includes(b.kind)) || (b.kind === kind && peers.includes(a.kind)))) addRoute(a.id, b.id);
+    }
+  }
+  const resolve = name => {
+    const role = (name || "").split(" (", 1)[0];
+    return byId.has(role) ? role : role === "audit" && byId.has("@audit") ? "@audit" : "";
+  };
+  const transfers = [];
+  for (const e of events) {
+    if (e.kind !== "handoff" && e.kind !== "team_message") continue;
+    const from = resolve(e.frm), to = resolve(e.to);
+    if (!from || !to || from === to) continue;
+    transfers.push({ from, to, ts: e.ts, file: e.file, text: TEAM_ACTION[e.action] || (e.note === "revisi" ? "minta revisi" : "menyerahkan hasil"),
+      key: JSON.stringify([e.ts, from, to, e.action, e.file, e.note]) });
+    addRoute(from, to);
+  }
+  const originalKinds = new Set(Object.keys(roles).map(role => kindOf(s, role)));
+  for (const role of available) {
+    if (byId.has(role.name) || originalKinds.has(role.kind) || !OFFICE_SPECIALISTS.includes(role.kind)) continue;
+    const node = { id: role.name, label: officeName(role.name, {[role.name]: role}), kind: role.kind,
+      room: "build", status: "outside", model: "" };
+    nodes.push(node);
+    byId.set(node.id, node);
+  }
+  return { nodes, byId, routes, transfers };
+}
+
+function officeRoute(a, b, sourceRoom, targetRoom, floor) {
+  const x = a.left + a.width / 2 - floor.left, X = b.left + b.width / 2 - floor.left;
+  const y = a.top - floor.top - 2, Y = b.top - floor.top - 2;
+  const exit = y - 6, entry = Y - 6;
+  const right = sourceRoom.right - floor.left, endRight = targetRoom.right - floor.left;
+  const inside = right - 8, endInside = endRight - 8;
+  if (sourceRoom === targetRoom) {
+    return Math.abs(y - Y) < 4 ? [[x, y], [x, exit], [X, exit], [X, Y]]
+      : [[x, y], [x, exit], [inside, exit], [inside, entry], [X, entry], [X, Y]];
+  }
+  const door = sourceRoom.top - floor.top + 24, endDoor = targetRoom.top - floor.top + 24;
+  const hall = right + 9, endHall = endRight + 9;
+  const crossing = Math.abs(hall - endHall) < 1 ? [] : [[hall, 9], [endHall, 9]];
+  return [[x, y], [x, exit], [inside, exit], [inside, door], [hall, door],
+    ...crossing, [endHall, endDoor], [endInside, endDoor], [endInside, entry], [X, entry], [X, Y]];
+}
+
+function deskSignal(points) {
+  const [x, y] = points[0], [X, Y] = points.at(-1);
+  const parts = [`M ${x} ${y}`];
+  for (const [index, [endX, endY]] of points.slice(1).entries()) {
+    const [startX, startY] = points[index];
+    const length = Math.hypot(endX - startX, endY - startY);
+    if (!length) continue;
+    const u = (endX - startX) / length, v = (endY - startY) / length;
+    const samples = Math.ceil(length / 4);
+    for (let i = 1; i <= samples; i++) {
+      const distance = i * length / samples;
+      const wave = Math.sin(distance * Math.PI / 10) * Math.min(3, distance, length - distance);
+      parts.push(`L ${(startX + u * distance - v * wave).toFixed(1)} ${(startY + v * distance + u * wave).toFixed(1)}`);
+    }
+  }
+  const tail = Y - 7;
+  return { path: parts.join(" "), head: `${X},${Y} ${X - 3},${tail} ${X + 3},${tail}` };
+}
+
+function drawRunWires() {
+  const {model, nodes, rooms, selected, packets} = runOffice;
+  if (!model || !nodes.size || $("run-office").hidden) return;
+  const floor = $("run-floor").getBoundingClientRect();
+  if (!floor.width || !floor.height) return;
+  const rects = new Map([...nodes].map(([id, button]) => [id, button.getBoundingClientRect()]));
+  const roomRects = new Map([...rooms].map(([id, section]) => [id, section.getBoundingClientRect()]));
+  const route = (from, to) => officeRoute(rects.get(from), rects.get(to),
+    roomRects.get(model.byId.get(from).room), roomRects.get(model.byId.get(to).room), floor);
+  const svg = $("run-wires");
+  const shape = (tag, attrs) => {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    return el;
+  };
+  const last = model.transfers.at(-1);
+  const key = JSON.stringify([floor.width, floor.height, selected, last?.key, packets.map(p => p.key),
+    [...rects, ...roomRects].map(([id, r]) => [id, r.left - floor.left, r.top - floor.top, r.width, r.height]), [...model.routes.keys()]]);
+  if (key === runOffice.wireKey) return;
+  runOffice.wireKey = key;
+  svg.setAttribute("viewBox", `0 0 ${floor.width} ${floor.height}`);
+  const base = shape("g", {class: "desk-network"});
+  const wires = [base];
+  const ports = new Map();
+  for (const [from, to] of model.routes.values()) {
+    const points = route(from, to);
+    const path = points.map(([x, y], i) => `${i ? "L" : "M"} ${x} ${y}`).join(" ");
+    if (selected === from || selected === to) wires.push(shape("path", {d: path, class: "desk-near"}));
+    else base.append(shape("path", {d: path}));
+    ports.set(from, points[0]);
+    ports.set(to, points.at(-1));
+  }
+  for (const [id, [cx, cy]] of ports) {
+    const port = shape("circle", {cx, cy, r: id === selected ? 3.4 : 2.2, class: "desk-port"});
+    if (id === selected) wires.push(port);
+    else base.append(port);
+  }
+  for (const edge of new Map([...(last ? [last] : []), ...packets].map(e => [edgeKey(e.from, e.to), e])).values()) {
+    const {path, head} = deskSignal(route(edge.from, edge.to));
+    wires.push(shape("path", {d: path, class: "desk-wave"}));
+    if (packets.includes(edge)) wires.push(shape("path", {d: path, class: "desk-packet", pathLength: 1}));
+    wires.push(shape("polygon", {points: head}));
+  }
+  svg.replaceChildren(...wires);
+}
+
+function roomReadout() {
+  const {model, selected, nodes} = runOffice;
+  for (const [id, button] of nodes) button.setAttribute("aria-pressed", String(id === selected));
+  const person = model.byId.get(selected);
+  const peers = person ? [...model.routes.values()].filter(pair => pair.includes(selected))
+    .map(pair => model.byId.get(pair.find(id => id !== selected)).label) : [];
+  const last = model.transfers.at(-1);
+  const title = last ? `${model.byId.get(last.from).label} → ${model.byId.get(last.to).label} · ${last.text}` : "";
+  const detail = person ? [h("b", {}, person.label), ` · ${DESK_STATES[person.status]}`,
+    peers.length ? ` · Terhubung ke ${peers.join(", ")}` : ""] : null;
+  const box = $("run-room-status");
+  const sig = JSON.stringify([title, last?.file, person?.label, person?.status, peers]);
+  if (sig !== box.dataset.sig) {
+    box.dataset.sig = sig;
+    box.replaceChildren(h("p", {}, title ? ["Serah terima terakhir ", h("b", {}, title),
+      last.file ? h("button", {type: "button", class: "link-btn room-source", onclick: () => openFile(last.file)}, "Buka catatan") : null]
+      : "Serah terima antar meja akan muncul di sini."), ...(detail ? [h("p", {class: "muted"}, detail)] : []));
+  }
+  requestAnimationFrame(drawRunWires);
+}
+
+function renderRunOffice(s, events, artifacts, busy, available = []) {
+  const office = $("run-office");
+  office.hidden = !Object.keys(s.roles || {}).length;
+  if (office.hidden) { $("phase-outline").open = true; return; }
+  const model = officeModel(s, events, artifacts, busy, available);
+  const newRun = runOffice.id !== s.id;
+  const oldTransfers = new Set(newRun ? [] : runOffice.model.transfers.map(e => e.key));
+  if (newRun) {
+    Object.assign(runOffice, {id: s.id, selected: null, nodes: new Map(), rooms: new Map(), packets: [], wireKey: ""});
+    clearTimeout(runOffice.timer);
+    $("phase-outline").open = false;
+  }
+  const packets = model.transfers.filter(e => !oldTransfers.has(e.key) && Math.abs(Date.now() - parseTs(e.ts)) < 7000).slice(-5);
+  if (packets.length) {
+    runOffice.packets = packets;
+    clearTimeout(runOffice.timer);
+    runOffice.timer = setTimeout(() => { runOffice.packets = []; drawRunWires(); }, 4200);
+  }
+  runOffice.model = model;
+  if (newRun || model.nodes.some(n => !runOffice.nodes.has(n.id)) || model.nodes.length !== runOffice.nodes.size) {
+    runOffice.nodes.clear();
+    runOffice.rooms.clear();
+    const makeDesk = n => {
+      const button = h("button", {type: "button", class: "desk-button", "aria-pressed": "false", "aria-controls": "run-room-status",
+        onclick: () => { runOffice.selected = runOffice.selected === n.id ? null : n.id; roomReadout(); }},
+        deskScene(n.leader, n.kind), h("span", {class: "desk-name"}, n.label),
+        h("span", {class: "desk-status"}), h("span", {class: "desk-model"}));
+      runOffice.nodes.set(n.id, button);
+      return h("li", {}, button);
+    };
+    const layout = OFFICE_ROOMS.flatMap(room => {
+      const members = model.nodes.filter(n => n.room === room.id)
+        .sort((a, b) => room.kinds.indexOf(a.kind) - room.kinds.indexOf(b.kind));
+      if (!members.length) return [];
+      const heading = `room-heading-${room.id}`;
+      const section = h("section", {class: `office-room room-${room.id}`, "aria-labelledby": heading},
+        h("h3", {class: "room-heading", id: heading}, room.label),
+        h("div", {class: "room-body"}, h("ul", {class: "desks"}, members.map(makeDesk)),
+          room.id === "brief" ? h("span", {class: "meeting-table", "aria-hidden": "true"}) : null));
+      runOffice.rooms.set(room.id, section);
+      return [section];
+    });
+    const floorRooms = $("run-desks");
+    floorRooms.classList.toggle("full", layout.length === OFFICE_ROOMS.length);
+    floorRooms.replaceChildren(...layout);
+  }
+  for (const n of model.nodes) {
+    const button = runOffice.nodes.get(n.id);
+    if (button.dataset.activity !== n.status) button.dataset.activity = n.status;
+    button.querySelector(".desk-name").textContent = n.label;
+    button.querySelector(".desk-status").textContent = DESK_STATES[n.status];
+    button.querySelector(".desk-model").textContent = n.model;
+    button.querySelector(".desk-model").hidden = !n.model;
+  }
+  roomReadout();
+}
+new ResizeObserver(drawRunWires).observe($("run-floor"));
+
+function renderUsage(s) {
+  const rows = Object.entries(s.usage || {});
+  const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + " rb" : String(n));
+  if (!rows.length) return $("usage").replaceChildren(h("p", { class: "empty" }, "Belum ada pemakaian. Angka muncul setelah agen pertama selesai."));
+  $("usage").replaceChildren(
+    h("table", { class: "usage" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Agen"), h("th", { class: "n" }, "Panggilan"), h("th", { class: "n" }, "Masuk"), h("th", { class: "n" }, "Keluar"), h("th", { class: "n" }, "Setara API"))),
+      h("tbody", {}, rows.map(([a, v]) => h("tr", {}, h("td", { class: "agent" }, a), h("td", { class: "n" }, v.calls),
+        h("td", { class: "n" }, v.in || v.out ? fmt(v.in) : "n/a"), h("td", { class: "n" }, v.in || v.out ? fmt(v.out) : "n/a"), h("td", { class: "n" }, v.cost_usd ? "$" + v.cost_usd : "n/a"))))),
+    h("p", { class: "muted small", style: "margin-top:8px" }, "Angka dari laporan tiap CLI untuk run ini. Bukan sisa kuota langganan. n/a = CLI tidak melaporkan."));
+}
+
+function describe(e) {
+  const who = (t) => h("span", { class: "who" }, Object.hasOwn(OFFICE_SERVICES, t) ? OFFICE_SERVICES[t] : (t || "").replace("orchestrator", "orkestrator"));
+  const arrow = () => h("span", { class: "arrow", "aria-hidden": "true" }, "→");
+  if (e.kind === "handoff") return { top: [who(e.frm), arrow(), who(e.to + (e.agent ? ` (${e.agent})` : ""))], file: e.file, note: e.note };
+  if (e.kind === "team_message") return { top: [who(e.frm), arrow(), who(e.to), h("span", { class: "muted" }, TEAM_ACTION[e.action])],
+    file: e.action === "validate" ? e.file : null, note: e.note };
+  if (e.kind === "skills_loaded") return { top: [who(e.role), h("span", { class: "muted" }, "Skill dimuat ke prompt")], file: e.file,
+    note: e.skills.map((item) => `${item.id} (${item.reason})${item.truncated ? " · dipotong" : ""}`).join(" · ") };
+  if (e.kind === "skill_unavailable") return { top: [who(e.role), h("span", { class: "st attn" }, "Skill tidak tersedia")], note: e.skill };
+  if (e.kind === "result") return { top: [who(`${e.role} (${e.agent}${e.model ? " " + e.model : ""})`), arrow(), who("orkestrator")], file: e.file, note: e.usage && (e.usage.in || e.usage.out) ? `${e.usage.in} token masuk, ${e.usage.out} keluar` : "hasil diterima" };
+  if (e.kind === "agent_fail") return { top: [who(`${e.role} (${e.agent}${e.model ? " " + e.model : ""})`), h("span", { class: "st attn" }, "gagal: " + e.why)], note: e.detail };
+  if (e.kind === "retry") return { top: [who(`${e.role} (${e.agent})`), h("span", { class: "st attn" }, "diulang: JSON tidak valid")], note: e.reason };
+  if (e.kind === "pause") return { top: [h("span", { class: "st attn" }, "menunggu pekerjaan manual")], note: e.output };
+  if (e.kind === "stop") return { top: [statusWord(e.status)], note: e.message };
+  if (e.kind === "verify_end") return { top: [who("verifikasi"), h("span", { class: "st " + (e.code === 0 ? "ok" : "attn") }, "exit " + e.code)], note: e.cmd };
+  if (e.kind === "step") return { top: [h("b", {}, `Langkah ${e.n}: ${e.title}`), e.back ? h("span", { class: "st attn" }, "↩ kembali") : null] };
+  if (e.kind === "stage") return { top: [h("b", {}, "Tahap " + (LABEL[e.stage] || e.stage) + (e.round ? ` (ronde ${e.round})` : ""))] };
+  if (e.kind === "start") return { top: [h("b", {}, "Run dimulai")], note: Object.entries(e.roles || {}).map(([k, v]) => `${k}: ${v.join(" › ")}`).join(" · ") };
+  if (e.kind === "done") return { top: [h("b", {}, "Selesai"), statusWord(e.status)] };
+  if (e.kind === "info") return { top: [h("span", {}, e.message)] };
+  return null;
+}
+
+let seenRows = { run: null, n: 0 };
+function renderTimeline(evs) {
+  const box = $("timeline");
+  const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  const rows = [];
+  for (const e of evs) {
+    const d = describe(e);
+    if (!d) continue;
+    rows.push(h("li", {}, h("span", { class: "time" }, hhmm(e.ts)),
+      h("div", {}, h("div", { class: "flow" }, d.top), d.file ? h("button", { type: "button", class: "link", onclick: () => openFile(d.file) }, d.file) : null, d.note ? h("div", { class: "note" }, d.note) : null)));
+  }
+  if (seenRows.run === current) rows.slice(seenRows.n).forEach((r) => r.classList.add("fresh"));
+  seenRows = { run: current, n: rows.length };
+  box.replaceChildren(...(rows.length ? rows : [h("li", { class: "empty" }, "Belum ada kejadian. Baris muncul begitu orkestrator menyerahkan pekerjaan ke agen pertama.")]));
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+function diffView(text) {
+  const pre = h("pre");
+  for (const line of text.split("\n")) {
+    const c = line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : line.startsWith("@@") ? "hunk" : null;
+    pre.append(c ? h("span", { class: c }, line + "\n") : document.createTextNode(line + "\n"));
+  }
+  return pre;
+}
+
+const list = (items, ordered) => h(ordered ? "ol" : "ul", {}, items.map((i) => h("li", {}, i)));
+const orNone = (items, ordered) => (items.length ? list(items, ordered) : h("p", { class: "muted" }, "tidak ada"));
+const findings = (items) => (items.length ? items.map((f) => h("div", { class: "finding " + f.severity }, h("div", { class: "where" }, `${f.severity} · ${f.file}${f.line ? ":" + f.line : ""}`), h("div", {}, f.reason), f.suggestion ? h("div", { class: "muted" }, "Saran: " + f.suggestion) : null)) : h("p", { class: "muted" }, "Tidak ada temuan."));
+const CHECK_WORD = { pass: "lulus", fail: "GAGAL", warn: "perlu dilihat", lama: "masalah lama", skip: "dilewati" };
+const CHECK_TONE = { pass: "ok", fail: "attn", warn: "attn", lama: "off", skip: "off" };
+const checkTable = (rows) => h("table", { class: "usage" }, h("thead", {}, h("tr", {}, h("th", {}, "Cek"), h("th", {}, "Status"), h("th", {}, "Bukti"))),
+  h("tbody", {}, rows.map((c) => h("tr", {}, h("td", {}, c.title), h("td", {}, h("span", { class: "st " + CHECK_TONE[c.status] }, CHECK_WORD[c.status] || c.status)), h("td", { style: "white-space:pre-wrap;overflow-wrap:anywhere" }, c.evidence)))));
+const criteriaTable = (rows) => h("table", { class: "usage" }, h("thead", {}, h("tr", {}, h("th", {}, "Kriteria"), h("th", {}, "Status"), h("th", {}, "Bukti"))),
+  h("tbody", {}, rows.map((k) => h("tr", {}, h("td", {}, k.criterion), h("td", {}, h("span", { class: "st " + (k.status === "met" ? "ok" : "attn") }, k.status === "met" ? "terpenuhi" : k.status === "unmet" ? "belum" : "belum terbukti")), h("td", {}, k.evidence)))));
+const verdictTone = (v) => (v === "approve" || v === "ok" ? "ok" : v === "blocked" ? "attn" : "attn");
+
+const skillPicks = (items) => list(items.map(({ id, reason }) => [h("code", {}, id), " · ", reason]));
+
+function jsonView(name, text) {
+  let o; try { o = JSON.parse(text); } catch (e) { return h("pre", {}, text); }
+  if (name === "product.json" && o.role_skills) {
+    const chosen = o.role_skills.filter((entry) => entry.skills.length);
+    return h("div", {}, h("h4", {}, "Catatan mulai PM"), h("p", {}, o.journal_open),
+      chosen.length ? h("section", {}, h("h4", {}, "Skill untuk persiapan dan validasi"),
+        chosen.map((entry) => h("div", {}, h("b", {}, entry.role), skillPicks(entry.skills)))) : null,
+      h("details", {}, h("summary", {}, "Detail rencana PM"), h("pre", {}, text)));
+  }
+  if (name === "team.json") return h("div", {}, Object.entries(o.rounds).map(([round, work]) => h("section", {},
+    h("h4", {}, round === "0" ? "Pembagian tugas awal" : `Putaran perbaikan ${round}`), h("p", {}, work.summary),
+    Object.entries(work.tasks).map(([role, task]) => h("div", { class: "team-task" },
+      h("b", {}, role), " · ", ({ ready: task.thread ? "sedang konsultasi" : "siap", done: "selesai", waiting: "menunggu keputusan" })[task.status],
+      h("p", {}, task.assignment),
+      task.depends_on.length ? h("p", { class: "muted small" }, "Setelah " + task.depends_on.join(", ")) : null,
+      task.skills ? h("section", {}, h("h4", {}, "Skill pilihan PM"),
+        task.skills.length ? skillPicks(task.skills) : h("p", { class: "muted small" }, "Tidak perlu skill tambahan.")) : null,
+      task.messages.length ? list(task.messages.map((m) => h("div", {}, h("b", {}, `${m.from} → ${m.to}`), " ", m.summary,
+        m.reason ? h("p", { class: "muted small" }, m.reason) : null))) : null)))));
+  if (name === "critique.json") return h("div", {},
+    h("p", {}, h("span", { class: "verdict st " + (o.verdict === "ok" ? "ok" : "attn") }, o.verdict === "ok" ? "Rencana layak" : "Rencana direvisi"), " ",
+      o.verdict === "ok" ? "Semua kritikus menilai draf rencana layak dijalankan." : "Planner menulis rencana final berdasarkan kritik ini. Rencana final ada di tab Rencana."),
+    o.critiques.map((c) => h("div", {}, h("h4", {}, `${c.role} (${c.agent}): ${c.verdict}`), h("p", {}, c.summary),
+      c.points.length ? c.points.map((p) => h("div", { class: "finding " + p.severity }, h("div", { class: "where" }, p.severity), h("div", {}, p.point), p.suggestion ? h("div", { class: "muted" }, "Saran: " + p.suggestion) : null)) : h("p", { class: "muted" }, "Tidak ada poin."))));
+  if (name === "plan.json") return h("div", {}, h("p", {}, o.summary), h("h4", {}, "Langkah"), orNone(o.steps.map((s) => `${s.title}: ${s.detail}`), true), h("h4", {}, "File terdampak"), orNone(o.affected_files), h("h4", {}, "Kriteria selesai"), orNone(o.done_criteria), h("h4", {}, "Risiko"), orNone(o.risks));
+  if (name === "implement.json" || name === "audit-fix.json") return h("div", {}, h("p", {}, o.summary), h("h4", {}, "File diubah"), orNone(o.files_changed || Object.entries(o.components || {}).flatMap(([c, item]) => (item?.files_changed || []).map(f => `${c} · ${f}`))), h("h4", {}, "Belum selesai"), orNone(o.unfinished || []),
+    o.questions && o.questions.length ? [h("h4", {}, "Pertanyaan"), list(o.questions.map((q) => q.question + (q.options.length ? ` (${q.options.join(" / ")})` : "")))] : null);
+  if (name === "audit.json") return h("div", {},
+    h("p", {}, h("span", { class: "verdict st " + verdictTone(o.verdict) }, o.verdict), " ", o.summary),
+    h("h4", {}, "Cek otomatis"), checkTable(o.checks || []),
+    o.criteria && o.criteria.length ? [h("h4", {}, "Kriteria selesai dari rencana"), criteriaTable(o.criteria)] : null,
+    o.checks_after ? [h("h4", {}, "Setelah perbaikan audit"), checkTable(o.checks_after)] : null,
+    h("h4", {}, "Pemeriksaan keamanan oleh AI"), o.security && o.security.ran ? h("p", {}, o.security.results.map((r) => `${r.role} (${r.agent}): ${r.verdict}. ${r.summary}`).join(" · ")) : h("p", { class: "muted" }, o.security && o.security.reasons && o.security.reasons.length ? "Tidak dijalankan walau area sensitif tersentuh: " + o.security.reasons.slice(0, 4).join("; ") : "Tidak dijalankan: perubahan tidak menyentuh area keamanan."),
+    o.audits && o.audits.length ? h("p", { class: "muted small", style: "margin-top:10px" }, "Audit LLM: " + o.audits.map((a) => `${a.role} (${a.agent}): ${a.verdict}`).join(" · ")) : h("p", { class: "muted small", style: "margin-top:10px" }, "Tanpa audit LLM: semua cek otomatis tidak butuh penilaian."),
+    h("h4", {}, "Temuan"), findings(o.findings));
+  if (name === "review.json") return h("div", {},
+    h("p", {}, h("span", { class: "verdict st " + verdictTone(o.verdict) }, o.verdict), " ", o.summary), findings(o.findings));
+  return h("pre", {}, text);
+}
+
+function selectArtifact(key) {
+  tab = key;
+  fileView = null;
+  renderView();
+  renderTabs();
+}
+
+function renderTabs() {
+  const shown = TABS.filter(([k]) => k === "_state" || data.artifacts[k] != null);
+  if (!shown.some(([k]) => k === tab)) tab = shown.some(([k]) => k === "review.json") ? "review.json" : shown[0][0];
+  $("tabs").replaceChildren(...shown.map(([k, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(!fileView && tab === k), onclick: () => selectArtifact(k) }, label)));
+  const links = [];
+  for (const sub of ["prompts", "agents", "manual"]) for (const n of data.files[sub] || []) links.push(h("button", { type: "button", class: "link", onclick: () => openFile(`${sub}/${n}`) }, `${sub}/${n}`));
+  for (const n of data.files.root || []) links.push(h("button", { type: "button", class: "link", onclick: () => openFile(n) }, n));
+  const box = $("files");
+  box.hidden = !links.length;
+  box.querySelector("div").replaceChildren(...links);
+}
+
+function renderView() {
+  const v = $("view");
+  if (fileView) return v.replaceChildren(h("p", { class: "muted small" }, fileView.name), h("pre", {}, fileView.text));
+  if (tab === "_state") return v.replaceChildren(h("pre", {}, JSON.stringify(data.state, null, 2)));
+  const text = data.artifacts[tab];
+  if (text == null) return v.replaceChildren(h("p", { class: "empty" }, "Belum dibuat. Berkas ini muncul setelah tahapnya selesai."));
+  if (tab === "diff.patch") return v.replaceChildren(text.trim() ? diffView(text) : h("p", { class: "empty" }, "Tidak ada perubahan di working tree."));
+  if (tab.endsWith(".json")) return v.replaceChildren(jsonView(tab, text));
+  v.replaceChildren(h("pre", {}, text));
+}
+
+async function openFile(name) {
+  try {
+    const r = await fetch(`/api/run/${current}/file?name=${encodeURIComponent(name)}`);
+    fileView = { name, text: r.ok ? await r.text() : `Berkas ${name} tidak bisa dibuka (${r.status}).` };
+  } catch (err) {
+    fileView = { name, text: "Gagal membuka berkas: " + err.message };
+  }
+  renderView(); renderTabs();
+  $("view").scrollIntoView({ block: "nearest" });
+}
+
+let seq = 0, legacyOfficeRoles;
+async function tick() {
+  if (view !== "runs") return;
+  const my = ++seq;
+  try {
+    const id = await refreshRuns();
+    if (my !== seq) return;
+    $("detail").hidden = !id;
+    if (!id) { $("stamp").textContent = ""; return; }
+    const res = await api(`/api/run/${id}?rev=${encodeURIComponent(data && data.id === id ? data.rev : "")}`);
+    if (my !== seq) return;
+    if (res.same) {
+      const flipped = res.busy !== data.busy;
+      data.busy = res.busy;
+      if (flipped) {
+        renderNeed(data.state, data.busy);
+        renderRunOffice(data.state, data.events, data.artifacts, data.busy, data.office_roles);
+      }
+      $("stamp").textContent = "diperbarui " + new Date().toLocaleTimeString("id-ID");
+      return;
+    }
+    if (res.office_roles === undefined) {
+      const kinds = new Set(Object.keys(res.state.roles || {}).map(role => kindOf(res.state, role)));
+      if (OFFICE_SPECIALISTS.some(kind => !kinds.has(kind))) {
+        legacyOfficeRoles ??= api("/api/roles").then(result => result.roles).catch(() => []);
+        res.office_roles = await legacyOfficeRoles;
+        if (my !== seq) return;
+      }
+    }
+    data = { ...res, id };
+    const s = data.state;
+    renderHead(s); renderNeed(s, data.busy); renderLive(s, data.events); renderWork(s, data.events); renderSteps(s, data.events, data.artifacts);
+    renderRunOffice(s, data.events, data.artifacts, data.busy, data.office_roles); renderUsage(s); renderTimeline(data.events);
+    renderTabs(); if (!fileView) renderView();
+    $("stamp").textContent = "diperbarui " + new Date().toLocaleTimeString("id-ID");
+  } catch (err) {
+    $("stamp").textContent = "gagal memuat: " + err.message + ". Cek apakah tim-ai ui masih jalan.";
+  }
+}
+
+// ---------- Peran ----------
+async function loadRoles() {
+  try {
+    roleData = await api("/api/roles");
+    renderRoles();
+    loadCatalog().catch(() => {});
+    $("stamp").textContent = "";
+  } catch (err) {
+    $("role-detail").hidden = true;
+    $("roles").replaceChildren(h("p", { class: "empty" }, "config.toml tidak bisa dibaca: " + err.message + ". Perbaiki filenya lalu muat ulang halaman."));
+  }
+}
+
+let selectedRole = null;
+function selectDesk(r) {
+  selectedRole = r.name;
+  for (const button of $("roles").querySelectorAll("button[data-role]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.role === r.name));
+  }
+  const detail = $("role-detail"), k = KIND[r.kind] || KIND.reviewer;
+  detail.hidden = false;
+  detail.replaceChildren(
+    h("h2", {}, roleName(r.name, r)), h("div", { class: "muted small" }, h("code", {}, r.name), r.core ? " · peran inti" : ""),
+    h("p", { class: "what" }, k.what), ...(r.focus ? [h("p", { class: "focus muted small" }, r.focus)] : []),
+    h("div", { class: "chain" }, r.chain.map((c, i) => h("div", { class: "row" },
+      h("span", { class: "lbl" }, i === 0 ? "utama" : `cadangan ${i}`),
+      h("span", {}, h("b", {}, c.agent), c.agent === "manual" ? h("span", { class: "muted" }, " · lewat file") :
+        [" ", h("code", {}, c.model || "model bawaan"), c.effort ? h("span", { class: "muted" }, " · effort " + c.effort) : null]))),
+      h("div", { class: "row" }, h("span", { class: "lbl" }, "batas"), h("span", {}, `${r.timeout} detik per panggilan`))),
+    h("div", { class: "acts" },
+      h("button", { type: "button", class: "btn solid", onclick: () => openForm(r) }, "Ubah peran"),
+      r.core ? null : h("button", { type: "button", class: "btn danger", onclick: () => removeRole(r) }, "Hapus peran")));
+}
+
+function deskScene(leader, kind) {
+  const device = ["web", "backend", "mobile"].includes(kind) ? ` desk-${kind}` : "";
+  return h("span", { class: "desk-scene" + (leader ? " with-notes" : "") + device, "aria-hidden": "true" },
+    h("span", { class: "seat" }), h("span", { class: "person-head" }), h("span", { class: "person-body" }),
+    h("span", { class: "screen" }), h("span", { class: "desk-top" }), leader ? h("span", { class: "desk-notes" }) : null);
+}
+
+function desk(r) {
+  const primary = r.chain[0], label = roleName(r.name, r);
+  return h("li", {}, h("button", { type: "button", class: "desk-button", "data-role": r.name, "aria-pressed": "false",
+    "aria-controls": "role-detail", onclick: () => {
+      selectDesk(r);
+      if (matchMedia("(max-width: 860px)").matches) {
+        $("role-detail").focus({ preventScroll: true });
+        $("role-detail").scrollIntoView({ block: "nearest" });
+      }
+    } },
+    deskScene(r.kind === "product"),
+    h("span", { class: "desk-name" }, label),
+    h("span", { class: "desk-model" }, primary.agent === "manual" ? "manual" : `${primary.agent} · ${primary.model || "model bawaan"}`)));
+}
+
+function renderRoles() {
+  const rf = $("roundsform").elements;
+  rf.plan_rounds.value = roleData.plan_rounds;
+  rf.max_rounds.value = roleData.max_rounds;
+  rf.max_questions.value = roleData.max_questions;
+  $("question-limit-help").textContent = roleData.pm_coordination ? "Per pertanyaan. 0 untuk langsung ke PM." : "Per ronde tanya-jawab implementer.";
+  const zones = [
+    ["Koordinasi & desain", ["product", "architect", "designer", "critic"]],
+    ["Implementasi", ["implementer", "backend", "mobile", "web", "fixer"]],
+    ["QA, review & keamanan", ["qa", "reviewer", "tech_lead", "auditor", "security"]],
+  ];
+  $("roles").replaceChildren(...zones.map(([label, kinds]) => {
+    const desks = roleData.roles.filter((r) => kinds.includes(r.kind))
+      .sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind));
+    return desks.length ? h("section", { class: "office-zone" }, h("h2", {}, label), h("ul", { class: "desks" }, desks.map(desk))) : null;
+  }).filter(Boolean));
+  selectDesk(roleData.roles.find((r) => r.name === selectedRole) || roleData.roles.find((r) => r.kind === "product") || roleData.roles[0]);
+}
+
+let editing = null, catalog = null, catalogLoading = null;
+function syncKind() {
+  const k = $("roleform").elements.rolekind.value;
+  $("kindnote").textContent = KIND[k].what + ({
+    reviewer: " Jalan bersamaan dengan reviewer utama.", critic: " Jalan sesudah PM menyusun draf.",
+    security: " Jalan sesudah cek otomatis, hanya kalau perubahan menyentuh area sensitif.", auditor: " Jalan sekali sesudah review lolos.", fixer: " Dipanggil hanya kalau auditor meminta perbaikan.",
+  }[k] || "");
+}
+const DEFAULT_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+
+function loadCatalog() {
+  catalogLoading = catalogLoading || api("/api/models").then((c) => (catalog = c)).catch((err) => { catalogLoading = null; throw err; });
+  return catalogLoading;
+}
+const modelsOf = (agent) => (catalog[agent] || { models: [] }).models;
+
+function fillModels(sel, agent, cur) {
+  const items = modelsOf(agent);
+  const opts = [h("option", { value: "" }, agent === "manual" ? "tidak perlu" : "bawaan CLI")];
+  for (const m of items) opts.push(h("option", { value: m.id, selected: m.id === cur }, m.name === m.id ? m.id : `${m.name} · ${m.id}`));
+  if (cur && !items.some((m) => m.id === cur)) opts.push(h("option", { value: cur, selected: true }, `${cur} (tersimpan, tidak ada di daftar)`));
+  sel.replaceChildren(...opts);
+}
+
+function fillEfforts(sel, agent, model, cur) {
+  const found = modelsOf(agent).find((m) => m.id === model);
+  const items = agent === "manual" ? [] : found ? found.efforts : DEFAULT_EFFORTS;
+  const keep = cur && (items.includes(cur) || (model && !found)) ? cur : "";
+  sel.replaceChildren(h("option", { value: "" }, agent === "manual" ? "tidak perlu" : "bawaan"), ...items.map((e) => h("option", { value: e, selected: e === keep }, e)));
+  if (keep && !items.includes(keep)) sel.append(h("option", { value: keep, selected: true }, keep));
+}
+
+const agentChoices = (onlyImpl) => (onlyImpl ? roleData.implementer_agents : roleData.agents.filter((a) => !roleData.writer_only.includes(a)));
+const writerRole = () => roleData.writer_kinds.includes(editing?.core ? editing.kind : $("roleform").elements.rolekind.value);
+const chainValues = () => [...$("chainrows").children].map((row) => Object.fromEntries(
+  ["agent", "model", "effort"].map((name) => [name, row.querySelector(`[name="${name}"]`).value])
+));
+
+function chainRow(agent, model, effort, onlyImpl) {
+  const options = agentChoices(onlyImpl);
+  const sel = h("select", { name: "agent", "aria-label": "Agen" }, options.map((a) => h("option", { value: a, selected: a === agent }, a)));
+  const m = h("select", { name: "model", "aria-label": "Model" });
+  const e = h("select", { name: "effort", "aria-label": "Effort" });
+  fillModels(m, agent, model);
+  fillEfforts(e, agent, model, effort);
+  const lock = () => { m.disabled = e.disabled = sel.value === "manual"; };
+  sel.addEventListener("change", () => { fillModels(m, sel.value, ""); fillEfforts(e, sel.value, "", ""); lock(); });
+  m.addEventListener("change", () => fillEfforts(e, sel.value, m.value, e.value));
+  lock();
+  const row = h("div", { class: "chainrow" }, h("span", { class: "pos" }), sel, m, e,
+    h("button", { type: "button", class: "btn quiet", "aria-label": "Hapus baris", onclick: () => { row.remove(); numberRows(); } }, "Hapus"));
+  return row;
+}
+function numberRows() {
+  const rows = [...$("chainrows").children];
+  rows.forEach((r, i) => {
+    r.querySelector(".pos").textContent = i === 0 ? "utama" : `cadangan ${i}`;
+    r.querySelector("button").disabled = rows.length === 1;
+  });
+}
+
+async function openForm(r) {
+  if (!catalog) {
+    $("stamp").textContent = "mengambil daftar model dari CLI…";
+    try { await loadCatalog(); } catch (err) { $("stamp").textContent = "daftar model gagal diambil: " + err.message; return; }
+    $("stamp").textContent = "";
+  }
+  editing = r;
+  const f = $("roleform").elements;
+  $("roleform").reset();
+  $("formerror").textContent = "";
+  $("dlgtitle").textContent = r ? `Ubah ${roleName(r.name, r)}` : "Tambah peran";
+  $("namefield").hidden = !!r;
+  f.rolename.required = !r;
+  f.rolelabel.value = r ? r.label : "";
+  $("focusfield").hidden = !!(r && r.core);
+  $("kindfield").hidden = !!(r && r.core);
+  f.rolekind.value = r && !r.core ? r.kind : "reviewer";
+  syncKind();
+  f.rolefocus.value = r ? r.focus : "";
+  f.roletimeout.value = r ? r.timeout : 900;
+  const onlyImpl = writerRole();
+  const chain = r ? r.chain : [{ agent: "codex", model: "", effort: "" }];
+  $("chainrows").replaceChildren(...chain.map((c) => chainRow(c.agent, c.model, c.effort, onlyImpl)));
+  numberRows();
+  $("catalognote").replaceChildren(...["claude", "codex", "agy"].filter((a) => agentChoices(onlyImpl).includes(a)).map((a) => {
+    const c = catalog[a] || {};
+    return h("div", {}, c.error ? `Daftar ${a} gagal diambil (${c.error}); hanya model yang sudah tersimpan yang bisa dipilih.` : `${a}: ${c.models.length} model, sumber ${c.source}.`);
+  }), h("div", {}, "Agen yang sama boleh dipakai lagi dengan model lain (misalnya agy Gemini, lalu agy Claude sebagai cadangan). Effort berlaku sama untuk semua baris agen itu."));
+  $("addrow").onclick = () => {
+    const writer = writerRole(), choices = agentChoices(writer);
+    const used = chainValues().map((row) => row.agent);
+    const free = choices.find((a) => !used.includes(a)) || (choices.includes("agy") ? "agy" : choices[0]);
+    $("chainrows").append(chainRow(free, "", "", writer));
+    numberRows();
+  };
+  $("dlg").showModal();
+}
+
+async function submitForm(ev) {
+  ev.preventDefault();
+  if (!$("roleform").reportValidity()) return;
+  const f = $("roleform").elements;
+  const rows = chainValues();
+  const name = editing ? editing.name : f.rolename.value.trim();
+  $("save").disabled = true;
+  try {
+    roleData = await postJson(`/api/roles/${encodeURIComponent(name)}`, { create: !editing, label: f.rolelabel.value, focus: f.rolefocus.value, kind: f.rolekind.value, timeout: Number(f.roletimeout.value), chain: rows });
+    selectedRole = name;
+    $("dlg").close();
+    renderRoles();
+    $("stamp").textContent = `peran ${name} disimpan`;
+  } catch (err) {
+    $("formerror").textContent = "Belum tersimpan: " + err.message;
+  } finally {
+    $("save").disabled = false;
+  }
+}
+
+async function removeRole(r) {
+  if (!confirm(`Hapus peran ${roleName(r.name, r)}? Run berikutnya tidak lagi memakai peran ini.`)) return;
+  try {
+    roleData = await api(`/api/roles/${encodeURIComponent(r.name)}`, { method: "DELETE" });
+    renderRoles();
+    $("stamp").textContent = `peran ${r.name} dihapus`;
+  } catch (err) {
+    alert("Gagal menghapus: " + err.message);
+  }
+}
+
+let skillItems = [];
+function renderSkills() {
+  const query = $("skill-search").value.trim().toLowerCase();
+  const rows = skillItems.filter((item) => [item.id, item.name, item.description, item.source].some((value) => value.toLowerCase().includes(query)));
+  $("skill-list").replaceChildren(...rows.map((item) => {
+    const content = h("div");
+    const preview = h("div", { class: "skill-preview" }, h("p", { class: "small muted mono" }, item.path), content);
+    const details = h("details", {},
+      h("summary", {}, h("b", {}, item.name), item.name !== item.id ? h("code", {}, " · " + item.id) : null,
+        h("span", { class: "small muted" }, " · " + (item.available ? item.source : "Berkas belum tersedia")),
+        item.description ? h("span", { class: "skill-desc muted small" }, item.description) : null),
+      preview);
+    let pending = false;
+    if (item.available) details.addEventListener("toggle", async () => {
+      if (!details.open || pending || content.firstElementChild?.tagName === "PRE") return;
+      pending = true;
+      content.replaceChildren(h("p", { class: "small muted", role: "status" }, "Memuat panduan…"));
+      try {
+        const body = await api("/api/skills/" + encodeURIComponent(item.id));
+        content.replaceChildren(h("pre", { tabindex: "0", "aria-label": item.name }, body));
+      } catch (err) {
+        content.replaceChildren(h("p", { class: "small", role: "status" }, err.message));
+      } finally {
+        pending = false;
+      }
+    });
+    return details;
+  }));
+  if (!rows.length) $("skill-list").append(h("p", { class: "empty" }, query ? "Tidak ada skill yang cocok." : "Belum ada skill dalam katalog."));
+}
+
+async function loadSkills() {
+  $("skill-search").disabled = true;
+  try {
+    skillItems = await api("/api/skills");
+    renderSkills();
+  } catch (err) {
+    const message = err.message === "404" ? "Mulai ulang tim-ai ui untuk membuka katalog skill." : err.message;
+    $("skill-list").replaceChildren(h("p", { class: "error", role: "alert" }, message));
+  } finally {
+    $("skill-search").disabled = false;
+  }
+}
+
+// ---------- Navigasi ----------
+function show(v) {
+  view = v;
+  for (const b of document.querySelectorAll(".nav button")) b.setAttribute("aria-current", b.dataset.view === v ? "page" : "false");
+  $("view-runs").hidden = v !== "runs";
+  $("view-roles").hidden = v !== "roles";
+  $("view-skills").hidden = v !== "skills";
+  if (v === "roles") { history.replaceState(null, "", "#peran"); loadRoles(); }
+  else if (v === "skills") { history.replaceState(null, "", "#skill"); loadSkills(); }
+  else { history.replaceState(null, "", current ? "#run=" + current : location.pathname); tick(); }
+}
+
+for (const b of document.querySelectorAll(".nav button")) b.addEventListener("click", () => show(b.dataset.view));
+$("addrole").addEventListener("click", () => openForm(null));
+$("skill-search").addEventListener("input", renderSkills);
+$("newrun").addEventListener("click", openTask);
+$("roleform").elements.rolekind.addEventListener("change", () => {
+  syncKind();
+  const writer = writerRole(), choices = agentChoices(writer);
+  const rows = chainValues().filter((row) => choices.includes(row.agent));
+  $("chainrows").replaceChildren(...(rows.length ? rows.map((row) => chainRow(row.agent, row.model, row.effort, writer)) : [chainRow(choices[0], "", "", writer)]));
+  numberRows();
+});
+$("roundsform").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const rf = ev.target.elements;
+  try {
+    roleData = await postJson("/api/settings", { plan_rounds: Number(rf.plan_rounds.value), max_rounds: Number(rf.max_rounds.value), max_questions: Number(rf.max_questions.value) });
+    renderRoles();
+    $("stamp").textContent = "batas disimpan";
+  } catch (err) {
+    alert("Gagal menyimpan: " + err.message);
+  }
+});
+$("taskcancel").addEventListener("click", () => $("taskdlg").close());
+$("taskform").addEventListener("submit", submitTask);
+$("taskform").addEventListener("change", (e) => { if (e.target.name === "verify") e.target.dataset.touched = "1"; if (e.target.name === "repo") delete $("taskform").elements.verify.dataset.touched; syncTask(); });
+$("taskform").elements.verify.addEventListener("input", (e) => { e.target.dataset.touched = "1"; syncTask(); });
+$("cancel").addEventListener("click", () => $("dlg").close());
+$("roleform").addEventListener("submit", submitForm);
+show(location.hash === "#peran" ? "roles" : location.hash === "#skill" ? "skills" : "runs");
+// Polling tiap 2 detik selama tab terlihat. Server membalas {same:true} kalau tak ada yang berubah, jadi murah.
+setInterval(() => { if (!document.hidden) tick(); }, 2000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+$("refresh").addEventListener("click", () => view === "skills" ? loadSkills() : tick());
+</script>
+</body>
+</html>
