@@ -820,6 +820,11 @@ pub async fn write_report(run: &Arc<Run>, bullets: &[String]) -> anyhow::Result<
         }
         lines.push(format!("  - Alasan: {}", s_of(item, "reason")));
     }
+    let notes = strs(&data["notes"]);
+    if !notes.is_empty() {
+        lines.extend([String::new(), "## Untuk run berikutnya".into(), String::new()]);
+        lines.extend(notes.into_iter().map(|i| format!("- {i}")));
+    }
     let remaining = strs(&data["remaining"]);
     if !remaining.is_empty() {
         lines.extend([String::new(), "## Masih perlu perhatian".into(), String::new()]);

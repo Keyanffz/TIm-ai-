@@ -656,6 +656,25 @@ fn summary(run: &Run) -> Vec<String> {
     bullets
 }
 
+/// `files_changed` dari `implement.json` (satu implementer atau `components` milik tim), maksimal 15 nama.
+fn changed_files(imp: &Value) -> Option<String> {
+    let mut files: Vec<String> = strs(&imp["files_changed"]);
+    if let Some(parts) = imp["components"].as_object() {
+        files.extend(parts.values().flat_map(|d| strs(&d["files_changed"])));
+    }
+    files.sort();
+    files.dedup();
+    if files.is_empty() {
+        return None;
+    }
+    let more = files.len().saturating_sub(15);
+    let mut text = files.into_iter().take(15).collect::<Vec<_>>().join(", ");
+    if more > 0 {
+        text += &format!(" (+{more} lainnya)");
+    }
+    Some(text)
+}
+
 /// Catatan mulai atau selesai PM di log proyek Second Brain (sekali per fase).
 ///
 /// # Errors
@@ -734,6 +753,15 @@ pub(super) async fn stage_summary(run: &Arc<Run>) -> anyhow::Result<()> {
         let mut lines = vec![format!("Status run: {outcome}. {}", s_of(&report, "summary"))];
         lines.extend(strs(&report["results"]).into_iter().take(8));
         lines.extend(changes.into_iter().take(8));
+        if let Some(files) = changed_files(&events::read_json(&run.path("implement.json")).unwrap_or_default()) {
+            lines.push(format!("Berkas diubah: {files}"));
+        }
+        lines.extend(
+            strs(&report["notes"])
+                .into_iter()
+                .take(5)
+                .map(|i| format!("Untuk run berikutnya: {i}")),
+        );
         lines.extend(
             strs(&report["remaining"])
                 .into_iter()

@@ -40,6 +40,8 @@ pub enum Cmd {
     Doctor(RepoArgs),
     /// hapus riwayat run yang sudah selesai (tanpa --yes hanya menampilkan daftarnya)
     Clean(CleanArgs),
+    /// pemakaian token, kegagalan, dan durasi per agen dari riwayat run
+    Stats(StatsArgs),
 }
 
 /// Opsi bersama `run`, `plan`, dan `review`.
@@ -148,6 +150,13 @@ pub struct CleanArgs {
 }
 
 #[derive(Args, Debug)]
+pub struct StatsArgs {
+    /// jumlah run terbaru yang ditampilkan satu per satu
+    #[arg(long, default_value_t = 10)]
+    pub last: usize,
+}
+
+#[derive(Args, Debug)]
 pub struct RepoArgs {
     #[arg(long, default_value = ".")]
     pub repo: PathBuf,
@@ -162,6 +171,10 @@ pub async fn main() -> anyhow::Result<u8> {
     match cli.cmd {
         Cmd::Doctor(a) => cmd_doctor(&a.repo).await,
         Cmd::Clean(a) => cmd_clean(&a),
+        Cmd::Stats(a) => {
+            say(&stats(&events::registered(), a.last));
+            Ok(0)
+        }
         Cmd::Vault(a) => cmd_vault(a.path),
         Cmd::DbCheck(a) => cmd_db_check(&a.repo),
         Cmd::Status(a) => Ok(cmd_status(a.id.as_deref(), &a.repo)),
@@ -393,6 +406,116 @@ fn cmd_clean(a: &CleanArgs) -> anyhow::Result<u8> {
     events::compact_in(&events::registry_path())?;
     say(&format!("Dihapus {removed} run ({}).", megabytes(total)));
     Ok(0)
+}
+
+#[derive(Default)]
+struct AgentStats {
+    calls: u64,
+    fails: std::collections::BTreeMap<String, u64>,
+    tokens_in: f64,
+    tokens_out: f64,
+    cache_read: f64,
+    cost: f64,
+    seconds: f64,
+}
+
+fn kilo(n: f64) -> String {
+    format!("{}k", (n / 1000.0).round())
+}
+
+/// Rekap dari `events.jsonl` dan `state.json` tiap run; `last` run terbaru ditampilkan satu per satu.
+fn stats(rows: &[events::Registered], last: usize) -> String {
+    use std::fmt::Write;
+    if rows.is_empty() {
+        return "Belum ada run.".into();
+    }
+    let mut agents: std::collections::BTreeMap<String, AgentStats> = std::collections::BTreeMap::new();
+    for r in rows {
+        let text = std::fs::read_to_string(r.run_dir.join("events.jsonl")).unwrap_or_default();
+        for e in text
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        {
+            let a = agents.entry(flow::s_of(&e, "agent")).or_default();
+            let f = |v: &serde_json::Value| v.as_f64().unwrap_or(0.0);
+            match e["kind"].as_str() {
+                Some("result") => {
+                    a.calls += 1;
+                    a.tokens_in += f(&e["usage"]["in"]);
+                    a.tokens_out += f(&e["usage"]["out"]);
+                    a.cache_read += f(&e["usage"]["cache_read"]);
+                    a.cost += f(&e["usage"]["cost_usd"]);
+                    a.seconds += f(&e["seconds"]);
+                }
+                Some("agent_fail") => *a.fails.entry(flow::s_of(&e, "why")).or_default() += 1,
+                _ => {}
+            }
+        }
+    }
+    agents.retain(|_, a| a.calls > 0 || !a.fails.is_empty());
+    let mut out = format!(
+        "Statistik {} run\n\n{:<8} {:>9} {:>6} {:>11} {:>12} {:>10} {:>9} {:>9}\n",
+        rows.len(),
+        "Agen",
+        "Panggilan",
+        "Gagal",
+        "Token masuk",
+        "Token keluar",
+        "Dari cache",
+        "Biaya USD",
+        "Rata-rata"
+    );
+    for (name, a) in &agents {
+        let cache = if a.cache_read > 0.0 {
+            format!("{}%", (a.cache_read * 100.0 / a.tokens_in).round())
+        } else {
+            "-".into()
+        };
+        #[allow(clippy::cast_precision_loss)]
+        let avg = if a.calls > 0 {
+            format!("{}s", (a.seconds / a.calls as f64).round())
+        } else {
+            "-".into()
+        };
+        let _ = writeln!(
+            out,
+            "{name:<8} {:>9} {:>6} {:>11} {:>12} {cache:>10} {:>9.2} {avg:>9}",
+            a.calls,
+            a.fails.values().sum::<u64>(),
+            kilo(a.tokens_in),
+            kilo(a.tokens_out),
+            a.cost
+        );
+    }
+    let fails: Vec<String> = agents
+        .iter()
+        .flat_map(|(name, a)| a.fails.iter().map(move |(why, n)| format!("{name} {why} {n}x")))
+        .collect();
+    if !fails.is_empty() {
+        let _ = writeln!(out, "Kegagalan: {}", fails.join(", "));
+    }
+    let _ = writeln!(out, "\nRun terbaru");
+    for r in rows.iter().take(last) {
+        let s = events::read_json(&r.run_dir.join("state.json")).unwrap_or_default();
+        let sum = |k: &str| {
+            s["usage"]
+                .as_object()
+                .map_or(0.0, |m| m.values().map(|u| u[k].as_f64().unwrap_or(0.0)).sum())
+        };
+        let repo = Path::new(&r.repo)
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let feature: String = flow::norm(&flow::s_of(&s, "feature")).chars().take(50).collect();
+        let _ = writeln!(
+            out,
+            "- {}  {repo}  {}  {} masuk / {} keluar  {feature}",
+            r.id,
+            flow::s_of(&s, "status"),
+            kilo(sum("in")),
+            kilo(sum("out"))
+        );
+    }
+    out.trim_end().to_string()
 }
 
 fn cmd_vault(path: Option<PathBuf>) -> anyhow::Result<u8> {

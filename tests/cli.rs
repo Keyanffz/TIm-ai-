@@ -172,3 +172,36 @@ fn clean_lists_then_deletes_finished_runs_beyond_keep() {
     run(&["clean", "r3-baru", "--yes"]).success();
     assert!(!newer.exists() && newest.exists());
 }
+
+#[test]
+fn stats_sums_usage_and_failures_per_agent() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let a = fake_run(tmp.path(), "r1-a", "done");
+    let b = fake_run(tmp.path(), "r2-b", "done");
+    std::fs::write(
+        a.join("events.jsonl"),
+        concat!(
+            r#"{"kind":"result","agent":"claude","seconds":10,"usage":{"in":10000,"out":1000,"cost_usd":0.5,"cache_read":8000}}"#, "\n",
+            r#"{"kind":"agent_fail","agent":"codex","why":"limit"}"#, "\n",
+            "rusak\n",
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        b.join("events.jsonl"),
+        r#"{"kind":"result","agent":"claude","seconds":30,"usage":{"in":10000,"out":1000,"cost_usd":0.25,"cache_read":0}}"#,
+    )
+    .unwrap();
+    let out = tim()
+        .args(["stats", "--last", "1"])
+        .env("TIM_AI_STATE", tmp.path().join("state"))
+        .assert()
+        .success();
+    let text = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    assert!(text.contains("Statistik 2 run"), "{text}");
+    let claude = text.lines().find(|l| l.starts_with("claude")).unwrap();
+    let cols: Vec<&str> = claude.split_whitespace().collect();
+    assert_eq!(cols, ["claude", "2", "0", "20k", "2k", "40%", "0.75", "20s"], "{text}");
+    assert!(text.contains("codex limit 1x"), "{text}");
+    assert!(text.contains("- r2-b") && !text.contains("- r1-a"), "{text}");
+}

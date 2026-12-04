@@ -186,6 +186,7 @@ pub fn build(cfg: &Config, call: &Call, timeout_secs: i64) -> anyhow::Result<(Ve
             argv.push(call.repo.to_string_lossy().into_owned());
             argv.extend(strs(&["-s", if read_only { "read-only" } else { "workspace-write" }]));
             argv.extend(strs(&[
+                "--json",
                 "--ephemeral",
                 "--ignore-user-config",
                 "--skip-git-repo-check",
@@ -348,6 +349,26 @@ pub fn parse(agent: &str, out: &str, out_file: &Path, read_only: bool) -> Result
 /// Pemakaian token dari keluaran agen; `{}` kalau tidak dilaporkan.
 #[must_use]
 pub fn usage_of(agent: &str, out: &str) -> Value {
+    if agent == "codex" {
+        // `--json`: satu event per baris; pemakaian ada di tiap `turn.completed`.
+        let (mut i, mut o, mut c, mut seen) = (0, 0, 0, false);
+        for e in out.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+            if e["type"] == "turn.completed" {
+                let n = |k: &str| e["usage"][k].as_i64().unwrap_or(0);
+                (i, o, c, seen) = (
+                    i + n("input_tokens"),
+                    o + n("output_tokens"),
+                    c + n("cached_input_tokens"),
+                    true,
+                );
+            }
+        }
+        return if seen {
+            json!({"in": i, "out": o, "cache_read": c})
+        } else {
+            json!({})
+        };
+    }
     let Ok(env) = serde_json::from_str::<Value>(out) else {
         return json!({});
     };
@@ -367,6 +388,21 @@ pub fn usage_of(agent: &str, out: &str) -> Value {
         "agy" => json!({"in": n("input_tokens"), "out": n("output_tokens") + n("thinking_tokens")}),
         _ => json!({}),
     }
+}
+
+/// Pesan galat dari event `--json` codex; baris bukan JSON dibiarkan, event lain dibuang.
+fn codex_errors(out: &str) -> String {
+    out.lines()
+        .filter_map(|l| match serde_json::from_str::<Value>(l) {
+            Ok(e) => e["message"]
+                .as_str()
+                .or_else(|| e["error"]["message"].as_str())
+                .filter(|_| matches!(e["type"].as_str(), Some("error" | "turn.failed")))
+                .map(str::to_string),
+            Err(_) => Some(l.to_string()),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn first_line(o: &Output) -> String {
@@ -427,9 +463,17 @@ pub async fn invoke(
     }
     let kind = runner::classify(&res);
     if kind != "ok" {
+        let shown = if call.agent == "codex" {
+            Output {
+                out: codex_errors(&res.out),
+                ..res.clone()
+            }
+        } else {
+            res.clone()
+        };
         return Err(AgentError::Failure {
-            kind: kind.into(),
-            detail: first_line(&res),
+            kind: runner::classify(&shown).into(),
+            detail: first_line(&shown),
         });
     }
     if tmp.is_some() && output.is_symlink() {
@@ -739,7 +783,7 @@ mod tests {
         let ok = json!({"verdict": "approve", "summary": "bagus", "findings": []});
         let env = script(
             tmp.path(),
-            &json!({"codex:tech_lead": [{"json": ok}], "agy:tech_lead": [{"fail": "limit"}], "claude:tech_lead": [{"raw": "bukan json"}]}),
+            &json!({"codex:tech_lead": [{"json": ok}, {"fail": "limit"}], "agy:tech_lead": [{"fail": "limit"}], "claude:tech_lead": [{"raw": "bukan json"}]}),
         );
         let out = tmp.path().join("o.json");
         let mk = |agent| Call {
@@ -754,8 +798,16 @@ mod tests {
             schema_name: Some("review"),
             read_only: None,
         };
-        let (data, _, _) = invoke(&cfg, &mk("codex"), &env, &[]).await.unwrap();
+        let (data, _, usage) = invoke(&cfg, &mk("codex"), &env, &[]).await.unwrap();
         assert_eq!(data, ok);
+        assert_eq!(usage, json!({"in": 2000, "out": 40, "cache_read": 1500}));
+        match invoke(&cfg, &mk("codex"), &env, &[]).await {
+            Err(AgentError::Failure { kind, detail }) => {
+                assert_eq!(kind, "limit");
+                assert_eq!(detail, "You've hit your usage limit");
+            }
+            other => panic!("{other:?}"),
+        }
         match invoke(&cfg, &mk("agy"), &env, &[]).await {
             Err(AgentError::Failure { kind, .. }) => assert_eq!(kind, "limit"),
             other => panic!("{other:?}"),

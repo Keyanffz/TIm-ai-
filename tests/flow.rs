@@ -87,7 +87,7 @@ fn approve() -> Value {
 }
 
 fn report() -> Value {
-    json!({"json": {"summary": "Fitur selesai", "results": ["fungsi baru diuji"], "remaining": []}})
+    json!({"json": {"summary": "Fitur selesai", "results": ["fungsi baru diuji"], "remaining": [], "notes": ["Fungsi baru ada di new.py"]}})
 }
 
 fn role(name: &str, kind: &str, agent: &str) -> String {
@@ -233,6 +233,10 @@ fn pm_run_happy_path_writes_report_and_vault_log() {
         .path();
     let log = fs::read_to_string(log).unwrap();
     assert!(log.contains("mulai (PM)") && log.contains("selesai (PM)"), "{log}");
+    assert!(
+        log.contains("Berkas diubah: ") && log.contains("Untuk run berikutnya: Fungsi baru ada di new.py"),
+        "{log}"
+    );
     assert!(
         fs::read_to_string(dir.join("prompts/implementer-r0task0.md"))
             .unwrap()

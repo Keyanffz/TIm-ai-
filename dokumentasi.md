@@ -39,6 +39,19 @@ tim-ai clean --keep 0 --yes
 
 Hanya run yang sudah selesai (termasuk yang dibatalkan) dan repo-nya tidak sedang dipakai run lain. Folder run dihapus permanen; kode di repo tidak tersentuh. `runs.jsonl` dirapikan sesudahnya. Di dashboard, run yang selesai punya tombol "Hapus run" dengan konfirmasi.
 
+### Statistik pemakaian
+
+```bash
+tim-ai stats            # rekap per agen + 10 run terbaru
+tim-ai stats --last 30
+```
+
+Dibaca dari `events.jsonl` dan `state.json` tiap run terdaftar: jumlah panggilan, kegagalan per jenis (limit, auth, denied, timeout), token masuk/keluar, persentase token masuk yang dibaca dari cache (claude dan codex), biaya (hanya claude), dan durasi rata-rata. Codex dijalankan dengan `--json`; tokennya dijumlahkan dari event `turn.completed`, jadi run lama sebelum perubahan ini tetap tercatat 0 untuk codex. Run yang dihapus `clean` ikut hilang dari statistik.
+
+### Catatan untuk run berikutnya
+
+Catatan "selesai (PM)" di log Second Brain sekarang juga memuat `Berkas diubah:` (dari `files_changed` implementer, maksimal 15) dan sampai 5 baris `Untuk run berikutnya:` dari field `notes` laporan PM (letak kode penting, konvensi, jebakan). `vault::build_context` memasukkan 3 entri log terakhir ke prompt, jadi agen run berikutnya bisa langsung menuju berkas yang relevan. `pm-report.md` mendapat bagian "Untuk run berikutnya".
+
 ### Peta berkas
 
 | Berkas | Isi |

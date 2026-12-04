@@ -43,6 +43,9 @@ if act.get("fail"):
         "limit": {"claude": ("", "usage limit reached"), "codex": ("", "You've hit your usage limit"), "agy": ("", "quota exceeded RESOURCE_EXHAUSTED")},
         "auth": {"claude": ("", "Not logged in. Please run /login"), "codex": ("", "not logged in"), "agy": ("", "Authentication required. Please visit the URL")},
     }[act["fail"]][kind]
+    if kind == "codex":
+        print(json.dumps({"type": "thread.started", "thread_id": "t"}))
+        print(json.dumps({"type": "error", "message": msgs[1]}))
     sys.stderr.write(msgs[1])
     sys.exit(1)
 if act.get("denied"):
@@ -60,5 +63,7 @@ if kind == "claude":
     print(json.dumps({"type": "result", "is_error": False, "structured_output": obj, "result": json.dumps(obj), "usage": {"input_tokens": 100, "cache_read_input_tokens": 900, "output_tokens": 50}, "total_cost_usd": 0.01}))
 elif kind == "codex":
     Path(args[args.index("-o") + 1]).write_text(json.dumps(obj), encoding="utf-8")
+    print(json.dumps({"type": "thread.started", "thread_id": "t"}))
+    print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 2000, "cached_input_tokens": 1500, "output_tokens": 40, "reasoning_output_tokens": 0}}))
 else:
     print(json.dumps({"status": "SUCCESS", "response": json.dumps(obj), "structured_output": obj, "usage": {"input_tokens": 70, "output_tokens": 20, "thinking_tokens": 10}}))
