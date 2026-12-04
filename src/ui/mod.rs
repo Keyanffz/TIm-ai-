@@ -74,14 +74,43 @@ impl AppState {
     }
 }
 
+/// Bagian halaman di `src/ui/web/`, berurutan. CSS dan JS masing-masing dirangkai jadi satu blok.
+/// JS harus satu skrip dengan urutan ini: fungsi saling dipanggil lintas berkas dan `main.js` jalan terakhir.
+const INDEX: &str = include_str!("web/index.html");
+const CSS: [(&str, &str); 4] = [
+    ("css/base.css", include_str!("web/css/base.css")),
+    ("css/run.css", include_str!("web/css/run.css")),
+    ("css/team.css", include_str!("web/css/team.css")),
+    ("css/form.css", include_str!("web/css/form.css")),
+];
+const JS: [(&str, &str); 7] = [
+    ("js/core.js", include_str!("web/js/core.js")),
+    ("js/runs.js", include_str!("web/js/runs.js")),
+    ("js/office.js", include_str!("web/js/office.js")),
+    ("js/run-detail.js", include_str!("web/js/run-detail.js")),
+    ("js/roles.js", include_str!("web/js/roles.js")),
+    ("js/skills.js", include_str!("web/js/skills.js")),
+    ("js/main.js", include_str!("web/js/main.js")),
+];
+
+/// Rakit halaman dari bagian-bagiannya. `read` memberi isi tiap berkas (dari binary atau dari disk).
+fn assemble(read: impl Fn(&str, &'static str) -> String) -> String {
+    let join = |parts: &[(&str, &'static str)]| parts.iter().map(|(name, built)| read(name, built)).collect::<String>();
+    read("index.html", INDEX)
+        .replacen("{{css}}", &join(&CSS), 1)
+        .replacen("{{js}}", &join(&JS), 1)
+}
+
 fn page() -> String {
-    // Saat pengembangan, ubah ui.html tanpa build ulang.
-    if cfg!(debug_assertions)
-        && let Ok(t) = std::fs::read_to_string(paths::home().join("src/ui/ui.html"))
-    {
-        return t;
-    }
-    include_str!("ui.html").to_string()
+    // Saat pengembangan, baca dari disk supaya perubahan di src/ui/web terlihat tanpa build ulang.
+    let dir = paths::home().join("src/ui/web");
+    assemble(|name, built| {
+        if cfg!(debug_assertions) {
+            std::fs::read_to_string(dir.join(name)).unwrap_or_else(|_| built.to_string())
+        } else {
+            built.to_string()
+        }
+    })
 }
 
 fn reply(code: StatusCode, body: String, ctype: &'static str) -> Response {

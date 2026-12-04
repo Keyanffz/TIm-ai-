@@ -1,0 +1,82 @@
+/* Dasar: token warna (terang dan gelap), reset, kerangka halaman, status, tombol, reduced motion. */
+/*
+  Arah desain (Design Read): dashboard lokal satu pengguna untuk memantau estafet antar-AI,
+  gaya buku jaga (catatan berlajur), ENERGY 1 / RHYTHM 2 / MOTION 1.
+  Kertas hangat dan tinta, satu aksen (oranye bata) hanya untuk "butuh kamu" dan kegagalan.
+  Judul serif dan data mono supaya identitas datang dari catatan bertabel, bukan kartu.
+  Tanpa font dari jaringan: ini alat lokal, jadi pakai font sistem.
+*/
+:root {
+  --paper: #f5f2ea; --panel: #fbf9f4; --ink: #1c1a16; --muted: #665f52; --rule: #d8d1c0; --rule-strong: #8f8777;
+  --attn: #a8340f; --on-attn: #fbf9f4; --ok: #2d6a3e; --mark: #ebe4d2;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: system-ui, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --r: 3px; --r-lg: 6px;
+  --gutter: clamp(14px, 2.2vw, 32px); --gap: clamp(16px, 2.2vw, 32px); --maxw: 1600px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #15130e; --panel: #1d1a14; --ink: #ece7da; --muted: #a69f8f; --rule: #37332a; --rule-strong: #7a7364;
+    --attn: #ff9468; --on-attn: #15130e; --ok: #86c797; --mark: #2a261d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #15130e; --panel: #1d1a14; --ink: #ece7da; --muted: #a69f8f; --rule: #37332a; --rule-strong: #7a7364;
+  --attn: #ff9468; --on-attn: #15130e; --ok: #86c797; --mark: #2a261d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, summary, select, label[for], label.check, input[type="checkbox"] { cursor: pointer; }
+button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity: .55; }
+:focus-visible { outline: 2px solid var(--attn); outline-offset: 2px; }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+h1, h2, h3, h4 { margin: 0; font-weight: 600; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+/* kerangka */
+.top { display: flex; align-items: baseline; gap: 12px 22px; padding: 12px max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter))) 8px; border-bottom: 2px solid var(--ink); flex-wrap: wrap; }
+.brand { font: italic 600 22px/1 var(--serif); letter-spacing: .01em; }
+.nav { display: flex; gap: 18px; }
+.nav button { background: none; border: 0; padding: 4px 0; color: var(--muted); border-bottom: 2px solid transparent; }
+.nav button[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+.top-end { margin-left: auto; display: flex; gap: 16px; align-items: baseline; }
+.stamp { color: var(--muted); font: 12px/1 var(--mono); }
+.link-btn { background: none; border: 0; padding: 2px 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.page { max-width: var(--maxw); margin: 0 auto; padding: 20px var(--gutter) 28px; }
+.runs-layout { display: grid; grid-template-columns: clamp(230px, 22vw, 300px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+#detail { min-width: 0; }
+@media (min-width: 901px) { .index { position: sticky; top: 16px; } }
+@media (max-width: 900px) { .runs-layout { grid-template-columns: 1fr; gap: 20px; } }
+@media (max-width: 640px) { .nav button, .link-btn { padding-block: 11px; } .top { gap: 0 18px; } }
+
+/* status */
+.st { font-weight: 600; }
+.st.ok { color: var(--ok); }
+.st.attn { color: var(--attn); }
+.st.run { color: var(--ink); }
+.st.off { color: var(--muted); font-weight: 400; }
+/* selesai dengan catatan (perlu dicek, terblokir): bukan merah, karena tidak ada yang menunggu kamu sekarang */
+.st.note { color: var(--ink); font-weight: 400; }
+.st.note::before { content: "• "; color: var(--muted); }
+
+/* tombol */
+.btn { border: 1px solid var(--ink); background: transparent; border-radius: var(--r); padding: 7px 14px; min-height: 36px; font-weight: 600; }
+.btn:hover { background: var(--mark); }
+.btn:active { transform: translateY(1px); }
+.btn.solid { background: var(--ink); color: var(--paper); }
+.btn.solid:hover { background: var(--ink); opacity: .88; }
+.btn.attn { background: var(--attn); border-color: var(--attn); color: var(--on-attn); }
+.btn.attn:hover { background: var(--attn); opacity: .9; }
+.btn.quiet { border-color: var(--rule-strong); font-weight: 400; }
+.btn.danger { border-color: var(--rule-strong); color: var(--attn); font-weight: 400; }
+.link { background: none; border: 0; padding: 0; text-align: left; color: var(--ink); font: 12px/1.4 var(--mono); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

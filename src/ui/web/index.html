@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tim-ai · buku jaga</title>
+<style>
+/* Dirakit oleh src/ui/mod.rs dari src/ui/web/css/*.css */
+{{css}}</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">tim-ai</span>
+  <nav class="nav" aria-label="Halaman">
+    <button type="button" data-view="runs">Run</button>
+    <button type="button" data-view="roles">Peran &amp; model</button>
+    <button type="button" data-view="skills">Skill</button>
+  </nav>
+  <div class="top-end">
+    <span class="stamp" id="stamp" aria-live="polite"></span>
+    <button type="button" class="link-btn" id="refresh">Segarkan</button>
+    <button type="button" class="link-btn" id="theme" aria-label="Ganti tema terang atau gelap">Tema</button>
+  </div>
+</header>
+
+<main>
+<div class="page" id="view-runs">
+  <div class="runs-layout">
+    <aside class="index" aria-label="Daftar run">
+      <h2>Run</h2>
+      <button type="button" class="btn solid new" id="newrun">Tugas baru</button>
+      <ul class="runlist" id="runlist"><li class="empty">Memuat run…</li></ul>
+    </aside>
+    <div id="detail">
+      <section class="head" aria-labelledby="feature">
+        <h1 id="feature">Memuat…</h1>
+        <details class="req" id="req" hidden><summary>Permintaan lengkap</summary><p id="reqtext"></p></details>
+        <div class="line"><span id="status" class="st"></span><div class="facts" id="facts"></div><span class="headacts" id="headacts"></span></div>
+        <div id="live" class="live" aria-live="polite"></div>
+        <div id="need"></div>
+      </section>
+      <section class="relay" aria-labelledby="relaytitle">
+        <h2 class="sec-title" id="relaytitle">Tahap</h2>
+        <ol class="track" id="steps"></ol>
+      </section>
+      <section class="read" aria-labelledby="readtitle">
+        <h2 class="sec-title" id="readtitle">Isi</h2>
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <details class="files" id="files"><summary>Prompt dan keluaran mentah tiap agen</summary><div></div></details>
+        <div class="view" id="view"></div>
+      </section>
+      <section class="history" aria-labelledby="ledgertitle">
+        <h2 class="sec-title" id="ledgertitle">Riwayat kerja</h2>
+        <ul class="ledger" id="timeline"></ul>
+        <details class="more" id="usage-box"><summary>Pemakaian token per agen</summary><div id="usage"></div></details>
+        <details class="more" id="office-box"><summary>Ruang tim: denah meja dan serah terima</summary>
+          <div id="run-office" hidden>
+            <div class="room-caption small"><span>Pilih meja untuk menyorot jalurnya.</span><span>Garis bergelombang mengikuti serah terima.</span></div>
+            <div class="run-floor" id="run-floor">
+              <svg class="run-wires" id="run-wires" aria-hidden="true"></svg>
+              <div class="floor-rooms" id="run-desks" aria-label="Denah kantor tim"></div>
+            </div>
+            <div class="room-readout small" id="run-room-status" aria-live="polite"></div>
+          </div>
+        </details>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="view-roles" hidden>
+  <div class="rolehead">
+    <h1>Peran &amp; model</h1>
+    <p class="muted">Pilih meja untuk melihat agen, model, dan cadangan peran itu. Perubahan berlaku pada run berikutnya dan tersimpan di <code>config.toml</code>.</p>
+  </div>
+  <div class="add-role"><button type="button" class="btn solid" id="addrole">Tambah peran</button></div>
+  <div class="office">
+    <div class="floor" id="roles" aria-label="Meja tim"><p class="empty">Memuat peran…</p></div>
+    <section class="desk-detail" id="role-detail" aria-label="Konfigurasi meja" tabindex="-1" hidden></section>
+  </div>
+  <form id="roundsform" class="settings">
+    <label class="field">Putaran kritik rencana <input name="plan_rounds" type="number" min="0" max="3" required><small>0 = tanpa kritik</small></label>
+    <label class="field">Putaran perbaikan dari review <input name="max_rounds" type="number" min="0" max="5" required><small>Lewat ini run berhenti</small></label>
+    <label class="field">Batas konsultasi <input name="max_questions" type="number" min="0" max="5" required><small id="question-limit-help">Per pertanyaan. 0 untuk langsung ke PM.</small></label>
+    <button type="submit" class="btn">Simpan batas</button>
+  </form>
+</div>
+<div class="page" id="view-skills" hidden>
+  <div class="rolehead">
+    <h1>Skill</h1>
+    <p class="muted">PM memilih panduan yang relevan untuk tiap tugas. Lihat pilihan dan alasannya di Papan tim.</p>
+  </div>
+  <label class="field" for="skill-search"><span class="sr">Cari skill</span>
+    <input id="skill-search" type="search" placeholder="Cari skill" autocomplete="off">
+  </label>
+  <div class="skill-list" id="skill-list"><p class="empty">Memuat katalog…</p></div>
+</div>
+</main>
+
+<dialog id="taskdlg" aria-labelledby="tasktitle">
+  <form id="taskform" method="dialog">
+    <h2 id="tasktitle">Tugas baru</h2>
+    <label class="field">Repo
+      <select name="repo" required></select>
+      <input name="repopath" placeholder="/home/kamu/folder-repo" autocomplete="off" hidden>
+      <small>Folder proyek yang mau dikerjakan. Untuk mode Kerjakan, semua perubahan di repo itu harus sudah di-commit.</small>
+    </label>
+    <label class="field">Mode
+      <select name="mode">
+        <option value="run">Kerjakan: rencana, kode, verifikasi, review, audit</option>
+        <option value="plan">Rencana saja</option>
+        <option value="review">Review perubahan yang belum di-commit</option>
+      </select>
+    </label>
+    <label class="field" id="taskfield">Tugas
+      <textarea name="feature" placeholder="Contoh: tambah fungsi kali(a, b) di kalkulator.py beserta tes"></textarea>
+    </label>
+    <label class="field" id="verifyfield">Perintah verifikasi <small>satu per baris, dijalankan program sebelum review</small>
+      <textarea name="verify" placeholder="python3 -m unittest"></textarea>
+      <small id="verifynote"></small>
+    </label>
+    <label class="check" id="autofield"><input type="checkbox" name="auto"> <span><b>Mulai otomatis setelah rencana siap</b><br><span class="muted">Tanpa centang, kamu menyetujui rencana sendiri.</span></span></label>
+    <p class="error" id="taskerror" role="alert"></p>
+    <div class="formfoot">
+      <button type="button" class="btn quiet" id="taskcancel">Batal</button>
+      <button type="submit" class="btn solid" id="taskstart">Mulai run</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg" aria-labelledby="dlgtitle">
+  <form id="roleform" method="dialog">
+    <h2 id="dlgtitle">Peran</h2>
+    <label class="field" id="namefield">Nama peran
+      <input name="rolename" required pattern="[a-z][a-z0-9_]{1,30}" placeholder="keamanan" autocomplete="off">
+      <small>Huruf kecil, angka, garis bawah. Dipakai di perintah, mis. <code>--agent keamanan=claude</code>.</small>
+    </label>
+    <label class="field">Label tampilan <small>opsional</small>
+      <input name="rolelabel" placeholder="Reviewer keamanan" autocomplete="off">
+    </label>
+    <label class="field" id="kindfield">Jenis
+      <select name="rolekind">
+        <option value="product">Product Manager</option>
+        <option value="architect">Arsitek</option>
+        <option value="designer">Desainer</option>
+        <option value="qa">QA</option>
+        <option value="backend">Backend</option>
+        <option value="mobile">Mobile</option>
+        <option value="web">Web</option>
+        <option value="tech_lead">Tech Lead</option>
+        <option value="reviewer">Reviewer tambahan: menilai kode sesudah ditulis</option>
+        <option value="critic">Kritikus rencana: menilai rencana sebelum kode ditulis</option>
+        <option value="auditor">Auditor: pemeriksaan akhir setelah review lolos</option>
+        <option value="security">Pemeriksa keamanan: mencari celah keamanan di kode baru dengan AI</option>
+        <option value="fixer">Perbaikan audit: menulis kode untuk temuan auditor</option>
+      </select>
+      <small id="kindnote"></small>
+    </label>
+    <label class="field" id="focusfield">Fokus <small>opsional</small>
+      <textarea name="rolefocus" placeholder="Tulis apa yang harus dicari peran ini."></textarea>
+    </label>
+    <fieldset>
+      <legend>Urutan agen</legend>
+      <small>Baris pertama agen utama. Sisanya cadangan, dipakai berurutan kalau agen sebelumnya kena limit, timeout, atau belum login. Pilihan model diambil dari CLI agen itu.</small>
+      <div id="chainrows" style="display:grid;gap:8px"></div>
+      <div><button type="button" class="btn quiet" id="addrow">Tambah cadangan</button></div>
+      <div class="muted small" id="catalognote"></div>
+    </fieldset>
+    <label class="field">Batas waktu per panggilan (detik)
+      <input name="roletimeout" type="number" min="5" max="7200" step="1" required>
+    </label>
+    <p class="error" id="formerror" role="alert"></p>
+    <div class="formfoot">
+      <button type="button" class="btn quiet" id="cancel">Batal</button>
+      <button type="submit" class="btn solid" id="save">Simpan peran</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// Dirakit oleh src/ui/mod.rs dari src/ui/web/js/*.js (satu skrip, urutan tetap)
+{{js}}</script>
+</body>
+</html>

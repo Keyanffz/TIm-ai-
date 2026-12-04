@@ -229,3 +229,17 @@ async fn delete_action_removes_finished_run_only() {
     assert!(!done.exists());
     assert!(!std::fs::read_to_string(&reg).unwrap().contains("selesai"));
 }
+
+#[test]
+fn page_assembles_every_part_in_order() {
+    let page = assemble(|_, built| built.to_string());
+    assert!(!page.contains("{{css}}") && !page.contains("{{js}}"));
+    let mut last = 0;
+    for (name, text) in CSS.iter().chain(JS.iter()) {
+        let at = page.find(text).unwrap_or_else(|| panic!("{name} tidak ada di halaman"));
+        assert!(at >= last, "{name} keluar dari urutan");
+        last = at;
+    }
+    assert!(page.find("<style>").unwrap() < page.find(CSS[0].1).unwrap());
+    assert!(page.rfind(JS[6].1).unwrap() < page.find("</script>").unwrap());
+}

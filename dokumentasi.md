@@ -15,7 +15,7 @@ cargo build --release
 ln -sf "$PWD/target/release/tim-ai" ~/.local/bin/tim-ai
 ```
 
-Setiap perubahan kode perlu `cargo build --release` lagi. `prompts/`, `schemas/`, dan `config.toml` dibaca dari folder repo saat jalan (lokasi dari waktu build, bisa diganti env `TIM_AI_HOME`), jadi mengubah prompt tidak perlu build ulang. `ui.html` ada di `src/ui/ui.html` dan ikut masuk ke binary; build debug membacanya dari disk.
+Setiap perubahan kode perlu `cargo build --release` lagi. `prompts/`, `schemas/`, dan `config.toml` dibaca dari folder repo saat jalan (lokasi dari waktu build, bisa diganti env `TIM_AI_HOME`), jadi mengubah prompt tidak perlu build ulang. Dashboard ada di `src/ui/web/` (`index.html`, `css/`, `js/`), dirakit `src/ui/mod.rs` jadi satu halaman dan ikut masuk ke binary; build debug membacanya dari disk.
 
 Perintah, flag, kode keluar, isi folder run, dan env (`TIM_AI_CONFIG`, `TIM_AI_STATE`, `TIM_AI_RUN`) sama dengan versi Python.
 
@@ -37,7 +37,7 @@ tim-ai clean ID --yes     # hapus satu run tertentu
 tim-ai clean --keep 0 --yes
 ```
 
-Hanya run yang sudah selesai (termasuk yang dibatalkan) dan repo-nya tidak sedang dipakai run lain. Folder run dihapus permanen; kode di repo tidak tersentuh. `runs.jsonl` dirapikan sesudahnya. Di dashboard, run yang selesai punya tombol "Hapus run" dengan konfirmasi.
+Hanya run yang sudah selesai (termasuk yang dibatalkan) dan repo-nya tidak sedang dipakai run lain. Folder run dihapus permanen; kode di repo tidak tersentuh. `runs.jsonl` dirapikan sesudahnya. Di dashboard, run yang selesai punya tautan kecil "Hapus run" di baris info run, dengan konfirmasi.
 
 ### Statistik pemakaian
 
@@ -51,6 +51,22 @@ Dibaca dari `events.jsonl` dan `state.json` tiap run terdaftar: jumlah panggilan
 ### Catatan untuk run berikutnya
 
 Catatan "selesai (PM)" di log Second Brain sekarang juga memuat `Berkas diubah:` (dari `files_changed` implementer, maksimal 15) dan sampai 5 baris `Untuk run berikutnya:` dari field `notes` laporan PM (letak kode penting, konvensi, jebakan). `vault::build_context` memasukkan 3 entri log terakhir ke prompt, jadi agen run berikutnya bisa langsung menuju berkas yang relevan. `pm-report.md` mendapat bagian "Untuk run berikutnya".
+
+### Tata letak dashboard (2026-12-04)
+
+Halaman run dari atas: judul dan baris info (status, mode, repo, ronde, total token, tautan "Hapus run" untuk run selesai) → kotak "butuh kamu" (hanya saat menunggu persetujuan, keputusan, pekerjaan manual, atau run berhenti di tengah) → Tahap/Alur tim (selalu terbuka) → Isi (tab berkas) → Riwayat kerja → lipatan "Pemakaian token per agen" dan "Ruang tim" (denah kantor, status buka/tutup diingat browser).
+
+- Merah hanya untuk run yang belum selesai dan menunggu kamu. "perlu dicek" dan "terblokir" (tahap sudah `done`) memakai tinta biasa dengan titik.
+- Tab yang terbuka saat memilih run: Rencana kalau menunggu persetujuan; Laporan PM, lalu Ringkasan, lalu Review kalau run selesai; Review atau Rencana saat berjalan. Laporan PM dan Ringkasan ada di depan daftar tab.
+- Kotak persetujuan punya tombol "Baca rencana" yang membuka tab Rencana dan menggulir ke sana.
+- "Serah terima antar-AI" dan "Urutan kerja" digabung jadi "Riwayat kerja": tiap langkah bernomor jadi kepala (status, durasi, jam), lalu kejadiannya (agen mulai bekerja, hasil dengan verdict, ringkasan, durasi, token, verifikasi, pesan tim).
+- Link `#run=<id>` dan reload membuka run yang sama (sebelumnya selalu kembali ke run terbaru).
+- Run selesai: Tahap dipadatkan jadi satu baris nama + status; run yang berjalan atau berhenti tetap menampilkan tahap lengkap dengan agennya.
+- Di Riwayat kerja, serah terima ke orkestrator yang menunjuk berkas yang sama dengan baris hasil agen disembunyikan (ringkasannya sudah di baris hasil), dan baris "Tahap done" dibuang karena sudah ada baris "Selesai".
+
+### Berkas dashboard dipecah (2026-12-04)
+
+`src/ui/ui.html` (±1700 baris) dipecah jadi `src/ui/web/`: `index.html` berisi markup dengan penanda `{{css}}` dan `{{js}}`, 4 berkas CSS, dan 7 berkas JS. `src/ui/mod.rs` (`assemble`) merangkai CSS jadi satu `<style>` dan JS jadi satu `<script>` dengan urutan tetap di konstanta `CSS` dan `JS`. JS sengaja tetap satu skrip (bukan modul atau tag terpisah) karena fungsi saling dipanggil lintas berkas dan `main.js` harus jalan terakhir. Kalau menambah berkas, daftarkan di konstanta itu. Saat dipecah, JS dan markup terbukti identik byte demi byte dengan versi lama; CSS berisi baris yang sama, dan hanya blok status, tombol, dan reduced motion yang dipindah ke `base.css` (tidak berbagi selektor dengan blok di sekitarnya). Tes `page_assembles_every_part_in_order` menjaga semua bagian masuk dengan urutan benar.
 
 ### Peta berkas
 
@@ -66,7 +82,7 @@ Catatan "selesai (PM)" di log Second Brain sekarang juga memuat `Berkas diubah:`
 | `src/audit.rs`, `src/contract.rs`, `src/migrations.rs`, `src/skills.rs` | cek tanpa LLM dan katalog skill |
 | `src/flow/` | `Run` dan `call_role` dengan semua pagar, tahap rencana, kerja, dan akhir |
 | `src/team.rs` | papan tim PM, konsultasi, gelombang penulis paralel, laporan PM |
-| `src/ui/` | dashboard Axum dan `ui.html` |
+| `src/ui/` | dashboard Axum; halaman di `web/`: `index.html` (markup), `css/` (base, run, team, form), `js/` (core, runs, office, run-detail, roles, skills, main) |
 | `tests/cli.rs`, `tests/flow.rs` | tes biner; `tests/fake_agent.py` dipakai sebagai agen palsu |
 
 ### Uji
